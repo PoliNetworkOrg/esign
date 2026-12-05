@@ -69,13 +69,16 @@ const (
 	CodeCardUntrusted     Code = "card_untrusted"
 	CodeMiddlewareMissing Code = "middleware_missing"
 	CodeNotPaired         Code = "not_paired"
-	CodeNotFound          Code = "certificate_not_found"
-	CodePinIncorrect      Code = "pin_incorrect"
-	CodePinLocked         Code = "pin_locked"
-	CodePinInvalid        Code = "pin_invalid"
-	CodeCardRemoved       Code = "card_removed"
-	CodeBusy              Code = "busy"
-	CodeDevice            Code = "device_error"
+	// CodeAccessDenied is a provider that the operating system does not let read what it needs before the card is
+	// used, such as the macOS middleware's pairing cache in CIE ID's folder. No PIN has been sent.
+	CodeAccessDenied Code = "access_denied"
+	CodeNotFound     Code = "certificate_not_found"
+	CodePinIncorrect Code = "pin_incorrect"
+	CodePinLocked    Code = "pin_locked"
+	CodePinInvalid   Code = "pin_invalid"
+	CodeCardRemoved  Code = "card_removed"
+	CodeBusy         Code = "busy"
+	CodeDevice       Code = "device_error"
 )
 
 // Error is a classified provider error.

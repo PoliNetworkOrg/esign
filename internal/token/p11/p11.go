@@ -39,6 +39,8 @@ type Options struct {
 	// Pair lists the module's exported pairing functions, tried in order (see OfficialPairing, OpenCIEPairing).
 	// When set and the card turns out not to be paired, Open pairs it with the full PIN and opens again, once.
 	Pair []string
+	// Check runs before the module is used; its error is returned as is, before any PIN reaches the module.
+	Check func() error
 }
 
 // LastFour is the official CIE middleware's login PIN: it keeps the first four digits from pairing.
@@ -168,6 +170,11 @@ func (p *Provider) slot(ctx *pkcs11.Ctx) (uint, error) {
 func (p *Provider) Open(_ context.Context, pin string) (token.Session, error) {
 	if !token.ValidPIN(pin, p.opts.PINLength) {
 		return nil, token.Errorf(token.CodePinInvalid, "malformed PIN")
+	}
+	if p.opts.Check != nil {
+		if err := p.opts.Check(); err != nil {
+			return nil, err
+		}
 	}
 	p.mu.Lock()
 	s, err := p.open(pin)

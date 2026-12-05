@@ -1,6 +1,7 @@
 package p11
 
 import (
+	"context"
 	"crypto"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -56,5 +57,14 @@ func TestMissingModule(t *testing.T) {
 	}
 	if _, err := p.Open(t.Context(), "12345678"); token.CodeOf(err) != token.CodeMiddlewareMissing {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestCheckRunsBeforeTheModule(t *testing.T) {
+	denied := token.Errorf(token.CodeAccessDenied, "denied")
+	p := New(Options{Path: "/nonexistent/module.so", Check: func() error { return denied }})
+	_, err := p.Open(context.Background(), "12345678")
+	if err != denied || token.PINSent(err) {
+		t.Fatalf("Open = %v, want the check's error without PINSent", err)
 	}
 }

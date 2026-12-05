@@ -76,7 +76,8 @@ works with PoliNetwork eSign too; if it does not, write to it@polinetwork.org. T
 CIE ID's middleware is built for Intel Macs only. On Apple Silicon the agent runs it in a helper process under Rosetta,
 which opening CIE ID installs (or run `softwareupdate --install-rosetta`). The first time you sign, macOS asks whether
 **PoliNetwork eSign** may access data from other apps: allow it, so the agent can read the card pairing that CIE ID
-keeps in its own folder.
+keeps in its own folder. If macOS never asks, or the access was denied, turn on **PoliNetwork eSign** in **System
+Settings > Privacy & Security > Full Disk Access**. Until then the agent falls back to its built-in CIE support.
 
 ### Windows
 

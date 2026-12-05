@@ -210,6 +210,10 @@ func TestSoftwareCIEHome(t *testing.T) {
 	if err != nil || h != "/Users/rossi/Library/Containers/it.ipzs.SoftwareCIE/Data" {
 		t.Errorf("softwareCIEHome fallback: %q, %v", h, err)
 	}
+	if got, want := pairingCache("/Users/rossi/Library/Application Support/PoliNetwork eSign/cie-mw-home"),
+		"/Users/rossi/Library/Group Containers/group.it.ipzs.SoftwareCIE/Library/Caches/CIEPKI"; got != want {
+		t.Errorf("pairingCache = %q, want %q", got, want)
+	}
 	if _, err := softwareCIEHome("/Volumes/Home/rossi", "/Volumes/Home/rossi/Library/Application Support/X"); err == nil {
 		t.Error("a home the middleware cannot handle was accepted")
 	}

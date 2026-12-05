@@ -151,11 +151,18 @@ const JOB_ENDED = new Set([
   "signer_mismatch",
 ])
 /** Card errors that signing again from this window cannot fix. */
-const TERMINAL = new Set(["pin_locked", "card_untrusted", "middleware_missing", "not_paired", "certificate_not_found"])
+const TERMINAL = new Set([
+  "pin_locked",
+  "card_untrusted",
+  "middleware_missing",
+  "not_paired",
+  "access_denied",
+  "certificate_not_found",
+])
 /** Errors that need this computer set up: the page links the setup guide. */
 const SETUP = new Set(["middleware_missing", "not_paired", "card_untrusted"])
 /** Errors whose message already says what to do next. */
-const EXPLAINED = new Set(["job_done", "job_cancelled", "document_changed", "job_failed", "pin_locked"])
+const EXPLAINED = new Set(["job_done", "job_cancelled", "document_changed", "job_failed", "pin_locked", "access_denied"])
 /** Errors after which the same documents can be signed again: card errors, and a backend that did not answer. */
 const RETRYABLE = new Set(["card_removed", "device_error", "no_card", "no_reader", "backend_unreachable"])
 

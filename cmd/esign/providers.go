@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -42,7 +44,11 @@ func p11Options(name, path string) p11.Options {
 	switch name {
 	case "cie-mw":
 		// The middleware caches the PIN's first four digits when the card is paired, and takes the last four.
-		return p11.Options{Name: name, Path: path, PIN: p11.LastFour, PINLength: 8, Pair: p11.OfficialPairing()}
+		opts := p11.Options{Name: name, Path: path, PIN: p11.LastFour, PINLength: 8, Pair: p11.OfficialPairing()}
+		if runtime.GOOS == "darwin" && isSoftwareCIE(path) {
+			opts.Check = func() error { return checkPairingCache(os.Getenv("HOME")) }
+		}
+		return opts
 	case "opencie":
 		return p11.Options{Name: name, Path: path, PINLength: 8, Pair: p11.OpenCIEPairing()}
 	default:
@@ -91,6 +97,23 @@ func cardDirPrefix(home string) string {
 		}
 	}
 	return home
+}
+
+// pairingCache is the folder where the App Store middleware, run with HOME=home, reads the card pairing.
+func pairingCache(home string) string {
+	return path.Join(cardDirPrefix(home), "Group Containers", "group.it.ipzs.SoftwareCIE", "Library", "Caches", "CIEPKI")
+}
+
+// checkPairingCache reports whether macOS refuses to let this process read the middleware's pairing cache. The
+// middleware still sees the cache file and calls the card paired, but cannot read it: C_OpenSession fails with
+// CKR_GENERAL_ERROR, which would read as a card error. macOS asks the user once, and when the agent runs at login it
+// may deny without asking. Any other outcome, a missing cache included, is left to the middleware.
+func checkPairingCache(home string) error {
+	dir := pairingCache(home)
+	if _, err := os.ReadDir(dir); errors.Is(err, fs.ErrPermission) {
+		return token.Errorf(token.CodeAccessDenied, "macOS does not let PoliNetwork eSign read %s", dir)
+	}
+	return nil
 }
 
 // softwareCIEHome returns a HOME with which the App Store middleware finds the pairing cache that the Software CIE app
