@@ -43,8 +43,12 @@ func plistString(path, key string) string {
 }
 
 // privacySettings opens Full Disk Access in System Settings, which also grants reading CIE ID's pairing cache: macOS
-// lets no program ask for it.
+// lets no program ask for it. The list shows only the apps someone added, so the app is also shown in the Finder,
+// from where the user drags it into the list.
 func privacySettings() error {
+	if app, ok := install.BundleOf(executable()); ok {
+		_ = exec.Command("/usr/bin/open", "-R", app).Run()
+	}
 	return exec.Command("/usr/bin/open", "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles").Run()
 }
 
