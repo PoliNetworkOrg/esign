@@ -100,7 +100,8 @@ type platform interface {
 	asset() string
 	// prepare checks the downloaded file and readies it for apply, in dir.
 	prepare(ctx context.Context, exe, file, dir string) (string, error)
-	// apply installs what prepare readied and restarts the service; on success the process may end.
+	// apply installs what prepare readied and restarts the service. On success it does not return: it ends the
+	// process (exitAfter), still inside RunIdle, so that no signature starts while the service goes away.
 	apply(exe, prepared string) error
 }
 
@@ -311,6 +312,8 @@ func (u *Updater) install(ctx context.Context, rel *release) error {
 	if err != nil {
 		return err
 	}
+	// prepare put what apply needs elsewhere; apply ends the process, so the deferred removal would not run.
+	_ = os.RemoveAll(dir)
 	u.set(func(s *State) { s.Status = StatusWaiting })
 	for {
 		ran, err := u.opts.RunIdle(func() error {
@@ -417,6 +420,13 @@ func (v version) newer(than version) bool {
 		return v.minor > than.minor
 	}
 	return v.patch > than.patch
+}
+
+// exitAfter ends the process after d, the time its replacement needs to take over. It is called inside RunIdle, which
+// keeps the card locked until then.
+var exitAfter = func(d time.Duration) {
+	time.Sleep(d)
+	os.Exit(0)
 }
 
 // errNotInstallable is returned by apply when the app cannot replace itself.

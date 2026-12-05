@@ -64,10 +64,7 @@ func (win) apply(_, installer string) error {
 	if err := launch.SpawnDetached(installer, "/S", "/UPDATE"); err != nil {
 		return err
 	}
-	go func() {
-		time.Sleep(time.Second)
-		os.Exit(0)
-	}()
+	exitAfter(time.Second)
 	return nil
 }
 

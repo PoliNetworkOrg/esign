@@ -7,7 +7,8 @@
 ; polinetwork-esign:// link and the start at login, and starts the service.
 ;
 ; The updater (internal/update) runs it as `PoliNetwork-eSign-Setup.exe /S /UPDATE`: silently, over the installed
-; copy, while the service exits by itself and a window may stay open (it offers to reopen on the new version).
+; copy, while the service exits by itself and a window may stay open (it offers to reopen on the new version). It
+; stops only the processes running from its own folder.
 
 Unicode true
 ManifestDPIAware true
@@ -65,6 +66,15 @@ VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "PoliNetwork APS"
 
 Var Update
 
+; Stops the processes running $INSTDIR\NAME (the service's helper processes run the same file), and no other copy:
+; a copy elsewhere may be signing. `esign.exe setup` stops the copy that versions up to 0.4 installed. The folder goes
+; through the environment, so that no quoting in it can break the command.
+!macro StopFromHere NAME
+  System::Call 'Kernel32::SetEnvironmentVariable(t "PN_ESIGN_STOP", t "$INSTDIR\${NAME}")i'
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-Process -ErrorAction SilentlyContinue | Where-Object { $$_.Path -eq $$env:PN_ESIGN_STOP } | Stop-Process -Force -ErrorAction SilentlyContinue"`
+  Pop $0
+!macroend
+
 ; Moves a running executable aside: Windows lets a running program be renamed, not overwritten.
 !macro MoveAside NAME
   Delete "$INSTDIR\${NAME}.old"
@@ -89,8 +99,7 @@ Section "Install"
     ; The service exits by itself a moment after starting the update; make sure, so that the new one gets the port.
     Sleep 1500
   ${EndIf}
-  nsExec::Exec 'taskkill /F /IM "${SERVICE}"'
-  Pop $0
+  !insertmacro StopFromHere "${SERVICE}"
   !insertmacro MoveAside "${SERVICE}"
   !insertmacro MoveAside "${GUI}"
 
@@ -129,10 +138,8 @@ Section "Uninstall"
   ; Removes the start at login and the link handler.
   nsExec::Exec '"$INSTDIR\${SERVICE}" uninstall'
   Pop $0
-  nsExec::Exec 'taskkill /F /IM "${GUI}"'
-  Pop $0
-  nsExec::Exec 'taskkill /F /IM "${SERVICE}"'
-  Pop $0
+  !insertmacro StopFromHere "${GUI}"
+  !insertmacro StopFromHere "${SERVICE}"
   Sleep 500
   Delete "$INSTDIR\${GUI}"
   Delete "$INSTDIR\${GUI}.old"

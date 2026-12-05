@@ -122,9 +122,6 @@ func restart(exe string) error {
 		return err
 	}
 	// Leave in any case, so that the new version can take the port.
-	go func() {
-		time.Sleep(leave)
-		os.Exit(0)
-	}()
+	exitAfter(leave)
 	return nil
 }

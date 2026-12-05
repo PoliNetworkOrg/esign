@@ -147,13 +147,14 @@ impl Main {
                 cx.notify();
                 fast
             }
-            Err(api::Error::NotRunning) if !self.set_up => {
+            // Nothing runs, or a version from before the app, which setup replaces.
+            Err(api::Error::NotRunning | api::Error::Outdated) if !self.set_up => {
                 self.setup(cx);
                 false
             }
             Err(e) => {
                 // Keep showing the last state through a single missed poll, such as the service restarting.
-                if !matches!(self.conn, Conn::Running(_)) || matches!(e, api::Error::Failed(_)) {
+                if !matches!(self.conn, Conn::Running(_)) || !matches!(e, api::Error::NotRunning) {
                     self.conn = Conn::Failed(e.to_string());
                 }
                 cx.notify();

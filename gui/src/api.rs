@@ -116,6 +116,10 @@ struct ErrorBody {
 pub enum Error {
     /// Nothing answers on the port.
     NotRunning,
+    /// A version before the app (up to 0.4) answers: it has no /api/app.
+    Outdated,
+    /// A non-2xx answer, before app and post turn it into the errors above.
+    Status(u16, String),
     Failed(String),
 }
 
@@ -123,18 +127,28 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::NotRunning => f.write_str("PoliNetwork eSign is not running"),
-            Error::Failed(m) => f.write_str(m),
+            Error::Outdated => f.write_str(
+                "An older version of PoliNetwork eSign is still running: quit it, or restart the computer",
+            ),
+            Error::Status(_, m) | Error::Failed(m) => f.write_str(m),
         }
     }
 }
 
 pub fn app(port: u16) -> Result<AppState, Error> {
-    let body = request(port, "GET", "/api/app", None)?;
+    let body = match request(port, "GET", "/api/app", None) {
+        Err(Error::Status(404, _)) => return Err(Error::Outdated),
+        Err(Error::Status(_, msg)) => return Err(Error::Failed(msg)),
+        res => res?,
+    };
     serde_json::from_slice(&body).map_err(|e| Error::Failed(format!("unexpected answer: {e}")))
 }
 
 pub fn post(port: u16, path: &str, body: &str) -> Result<(), Error> {
-    request(port, "POST", path, Some(body)).map(|_| ())
+    match request(port, "POST", path, Some(body)) {
+        Err(Error::Status(_, msg)) => Err(Error::Failed(msg)),
+        res => res.map(|_| ()),
+    }
 }
 
 fn request(port: u16, method: &str, path: &str, body: Option<&str>) -> Result<Vec<u8>, Error> {
@@ -177,7 +191,7 @@ fn request(port: u16, method: &str, path: &str, body: Option<&str>) -> Result<Ve
         let msg = serde_json::from_slice::<ErrorBody>(&payload)
             .map(|e| e.message)
             .unwrap_or_else(|_| format!("the service answered {code}"));
-        return Err(Error::Failed(msg));
+        return Err(Error::Status(code, msg));
     }
     Ok(payload)
 }

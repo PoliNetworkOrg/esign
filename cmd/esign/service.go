@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
+	"os"
 	"sync"
 
 	"github.com/PoliNetworkOrg/esign/internal/config"
@@ -74,19 +77,41 @@ func (s *service) middleware() string {
 }
 
 // saveSettings writes the settings and applies them: a new strategy replaces the providers once no signature runs.
+// When the providers cannot be replaced, the file is put back as it was, so that the failed strategy does not apply
+// at the next start either.
 func (s *service) saveSettings(ctx context.Context, set config.Settings) error {
 	s.saving.Lock()
 	defer s.saving.Unlock()
 	cur := s.config()
-	if set.Strategy != nil && *set.Strategy != cur.Strategy && (s.fixed || cur.ProvidersSet) {
+	if set.Strategy != nil && *set.Strategy == cur.Strategy {
+		// Unchanged: saving it would drop providers that the file lists.
+		set.Strategy = nil
+	}
+	if set.Strategy != nil && (s.fixed || cur.ProvidersSet) {
 		return errors.New("the configuration file or the command line chooses the providers")
+	}
+	prev, prevErr := os.ReadFile(s.path)
+	if prevErr != nil && !errors.Is(prevErr, fs.ErrNotExist) {
+		return prevErr
+	}
+	restore := func(cause error) error {
+		var err error
+		if prevErr != nil {
+			err = os.Remove(s.path)
+		} else {
+			err = os.WriteFile(s.path, prev, 0o600)
+		}
+		if err != nil {
+			return fmt.Errorf("%w (and restoring %s failed: %v)", cause, s.path, err)
+		}
+		return cause
 	}
 	if err := config.Save(s.path, set); err != nil {
 		return err
 	}
 	cfg, err := config.Load(s.path)
 	if err != nil {
-		return err
+		return restore(err)
 	}
 	// Keep what the command line set over the file.
 	cfg.Port, cfg.AllowedOrigins = cur.Port, cur.AllowedOrigins
@@ -100,11 +125,11 @@ func (s *service) saveSettings(ctx context.Context, set config.Settings) error {
 	}
 	specs, err := buildProviders(cfg, s.dir, s.useSoft)
 	if err != nil {
-		return err
+		return restore(err)
 	}
 	if _, err := s.srv.SetProviders(ctx, providersOf(specs)); err != nil {
 		closeProviders(specs)
-		return err
+		return restore(err)
 	}
 	s.mu.Lock()
 	old := s.specs
