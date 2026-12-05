@@ -146,13 +146,14 @@ func (p *Provider) roundTrip(ctx context.Context, pr *process, req request) (*re
 	}
 }
 
+// exitReason describes a failed exchange with pr: the I/O error, and how the child ended when it did within a second.
 func exitReason(pr *process, err error) error {
 	select {
 	case <-pr.done:
 		if pr.err != nil {
-			return fmt.Errorf("exited (%v)", pr.err)
+			return fmt.Errorf("%v; exited (%v)", err, pr.err)
 		}
-		return fmt.Errorf("exited")
+		return fmt.Errorf("%v; exited", err)
 	case <-time.After(time.Second):
 		return err
 	}
