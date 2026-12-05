@@ -291,13 +291,13 @@ func TestProblemRestartsWorker(t *testing.T) {
 	if p.proc != first {
 		t.Fatal("worker replaced before RecheckEvery")
 	}
-	p.opts.RecheckEvery = time.Nanosecond
+	// Age the problem past RecheckEvery rather than shrinking it: Windows' clock can read no time elapsed at all.
+	p.problemAt = p.problemAt.Add(-2 * time.Hour)
 	p.Status(t.Context())
 	if p.proc == first || !first.exited() {
 		t.Fatal("worker not replaced after RecheckEvery")
 	}
 	second := p.proc
-	p.opts.RecheckEvery = time.Hour
 	if _, err := p.Open(t.Context(), soft.DefaultPIN); token.CodeOf(err) != token.CodeAccessDenied || token.PINSent(err) {
 		t.Fatalf("open: %v", err)
 	}
