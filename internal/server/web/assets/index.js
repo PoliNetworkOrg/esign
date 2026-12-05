@@ -40,7 +40,7 @@ function render(status) {
 function renderAccess(name, otherSigns) {
   $("access").hidden = !name
   if (!name) return
-  let text = `${name} cannot be used: macOS does not let PoliNetwork eSign read the card pairing saved by ${name}. Open Privacy settings, drag PoliNetwork eSign from the Finder window into the Full Disk Access list (or add it with +), and turn it on.`
+  let text = `${name} cannot be used: macOS does not let PoliNetwork eSign read the card pairing saved by ${name}. Open Privacy settings and turn on PoliNetwork eSign in Full Disk Access.`
   if (otherSigns) text += " Until then, signing uses the software below."
   setText($("access-text"), text)
 }
