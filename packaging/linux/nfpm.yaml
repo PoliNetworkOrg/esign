@@ -1,5 +1,5 @@
 # Linux packages (.deb, .rpm, Arch .pkg.tar.zst): ./scripts/build-linux.sh builds them when nfpm is installed: it sets
-# ARCH and VERSION and stages the binary in dist/pkg/. When packaging/linux/repository-key.asc exists it appends
+# ARCH and VERSION and stages the binaries in dist/pkg/. When packaging/linux/repository-key.asc exists it appends
 # nfpm-repository.yaml to `contents`, which therefore stays the last key.
 name: polinetwork-esign
 arch: ${ARCH}
@@ -12,13 +12,21 @@ priority: optional
 maintainer: PoliNetwork APS <it@polinetwork.org>
 description: |-
   Signs PDFs with the Italian electronic identity card (CIE) for the PoliNetwork dashboard.
-  The dashboard opens the agent's page on 127.0.0.1:47321; the PIN goes only to the card.
+  The dashboard opens PoliNetwork eSign's page on 127.0.0.1:47321; the PIN goes only to the card.
+  The PoliNetwork eSign app shows the card reader, the signing method and updates.
 vendor: PoliNetwork APS
 homepage: https://github.com/PoliNetworkOrg/esign
 license: MIT
 depends:
   - pcscd
   - libpcsclite1
+  # The window (GPUI): Vulkan, keyboard layouts and fonts.
+  - libvulkan1
+  - libxkbcommon0
+  - libxkbcommon-x11-0
+  - libfontconfig1
+  - libwayland-client0
+  - libx11-xcb1
 overrides:
   deb:
     # Versions up to v0.1.x were packaged as polinetwork-sign-agent.
@@ -31,11 +39,23 @@ overrides:
       - pcsc-lite
       - pcsc-lite-libs
       - pcsc-lite-ccid
+      - vulkan-loader
+      - libxkbcommon
+      - libxkbcommon-x11
+      - fontconfig
+      - libwayland-client
+      - libX11-xcb
   archlinux:
     depends:
       - glibc
       - pcsclite
       - ccid
+      - vulkan-icd-loader
+      - libxkbcommon
+      - libxkbcommon-x11
+      - fontconfig
+      - wayland
+      - libx11
 scripts:
   postinstall: packaging/linux/postinstall.sh
   preremove: packaging/linux/preremove.sh
@@ -48,6 +68,14 @@ contents:
     dst: /usr/bin/polinetwork-esign
     file_info:
       mode: 0755
+  - src: dist/pkg/polinetwork-esign-gui
+    dst: /usr/bin/polinetwork-esign-gui
+    file_info:
+      mode: 0755
+  - src: packaging/linux/polinetwork-esign-app.desktop
+    dst: /usr/share/applications/org.polinetwork.esign.desktop
+  - src: dist/pkg/polinetwork-esign.png
+    dst: /usr/share/icons/hicolor/256x256/apps/polinetwork-esign.png
   # The same entries `esign install` writes per user (checked by internal/install tests).
   - src: packaging/linux/polinetwork-esign.desktop
     dst: /usr/share/applications/polinetwork-esign.desktop

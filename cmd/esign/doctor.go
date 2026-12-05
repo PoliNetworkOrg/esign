@@ -59,14 +59,15 @@ func doctor(ctx context.Context, w io.Writer, cfg config.Config, configPath, dir
 	}
 	fmt.Fprintf(w, "  port:        %d\n", cfg.Port)
 	fmt.Fprintf(w, "  origins:     %s\n", strings.Join(cfg.AllowedOrigins, ", "))
+	fmt.Fprintf(w, "  strategy:    %s\n", cfg.Strategy)
 	fmt.Fprintf(w, "  providers:   %s\n", strings.Join(cfg.Providers, ", "))
 	fmt.Fprintf(w, "  worker:      %s\n", cfg.Worker)
 	if v, ok := launch.Probe(ctx, cfg.Port); ok {
-		fmt.Fprintf(w, "  agent:       running on 127.0.0.1:%d, version %s\n", cfg.Port, v)
+		fmt.Fprintf(w, "  service:     running on 127.0.0.1:%d, version %s\n", cfg.Port, v)
 	} else if launch.PortInUse(cfg.Port) {
-		fmt.Fprintf(w, "  agent:       NOT running; another program uses port %d\n", cfg.Port)
+		fmt.Fprintf(w, "  service:     NOT running; another program uses port %d\n", cfg.Port)
 	} else {
-		fmt.Fprintf(w, "  agent:       not running\n")
+		fmt.Fprintf(w, "  service:     not running\n")
 	}
 
 	fmt.Fprintln(w, "\nProviders")

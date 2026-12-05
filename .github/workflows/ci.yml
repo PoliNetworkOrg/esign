@@ -58,6 +58,36 @@ jobs:
         if: runner.os == 'Linux'
         run: ./scripts/softhsm-tests.sh
 
+  gui:
+    name: Window (Rust)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the window's libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxkbcommon-x11-dev libwayland-dev libvulkan-dev libfontconfig-dev \
+            libx11-xcb-dev libxcb1-dev
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            gui/target
+          key: gui-ci-${{ hashFiles('gui/Cargo.lock') }}
+          restore-keys: gui-ci-
+      - name: rustfmt
+        working-directory: gui
+        run: cargo fmt --check
+      - name: clippy
+        working-directory: gui
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: cargo test
+        working-directory: gui
+        run: cargo test --locked
+
   build:
     name: Build
     uses: ./.github/workflows/build.yml

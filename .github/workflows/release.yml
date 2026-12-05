@@ -37,7 +37,8 @@ jobs:
         # The dashboard downloads releases/latest/download/<name>: without these files its buttons would answer 404.
         # releases/latest is the newest release that is not a pre-release, so release candidates never reach it.
         run: |
-          for name in PoliNetwork-eSign-macos.dmg PoliNetwork-eSign-windows-amd64.zip; do
+          # The updater installs PoliNetwork-eSign-macos.zip and PoliNetwork-eSign-Setup.exe (internal/update).
+          for name in PoliNetwork-eSign-macos.dmg PoliNetwork-eSign-macos.zip PoliNetwork-eSign-windows-amd64.zip PoliNetwork-eSign-Setup.exe; do
             if [ ! -f "dist/$name" ]; then echo "::error::dist/$name is missing"; exit 1; fi
           done
       - name: Channel

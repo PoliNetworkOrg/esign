@@ -54,7 +54,7 @@ func TestDesktopEntry(t *testing.T) {
 }
 
 func TestInfoPlist(t *testing.T) {
-	p := InfoPlist("v1.4.2-rc.1")
+	p := InfoPlist("v1.4.2-rc.1", false)
 	d := xml.NewDecoder(strings.NewReader(p))
 	d.Strict = true
 	for {
@@ -76,6 +76,11 @@ func TestInfoPlist(t *testing.T) {
 		if !strings.Contains(p, want) {
 			t.Errorf("missing %s", want)
 		}
+	}
+	// With its window, the app is a regular app whose main executable is the window.
+	g := InfoPlist("v1.4.2", true)
+	if strings.Contains(g, "LSUIElement") || !strings.Contains(g, "<key>CFBundleExecutable</key><string>PoliNetwork eSign</string>") {
+		t.Errorf("Info.plist with a window:\n%s", g)
 	}
 }
 
@@ -110,22 +115,25 @@ func TestMakeBundleAndCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	app := filepath.Join(dir, AppName)
-	if err := MakeBundle(exe, app, "v2.0.0"); err != nil {
+	if err := MakeBundle(exe, "", app, "v2.0.0"); err != nil {
 		t.Fatal(err)
 	}
 	// Making it again replaces it.
-	if err := MakeBundle(exe, app, "v2.0.1"); err != nil {
+	if err := MakeBundle(exe, exe, app, "v2.0.1"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(filepath.Join(app, "Contents", "MacOS", BundleExec))
 	if err != nil || string(got) != "binary" {
 		t.Fatalf("executable: %q %v", got, err)
 	}
+	if _, err := os.Stat(filepath.Join(app, "Contents", "MacOS", GUIExec)); err != nil {
+		t.Fatalf("window: %v", err)
+	}
 	plist, _ := os.ReadFile(filepath.Join(app, "Contents", "Info.plist"))
 	if !strings.Contains(string(plist), "2.0.1") {
 		t.Fatal("Info.plist not replaced")
 	}
-	if err := MakeBundle(exe, filepath.Join(dir, "NoSuffix"), "v1"); err == nil {
+	if err := MakeBundle(exe, "", filepath.Join(dir, "NoSuffix"), "v1"); err == nil {
 		t.Fatal("a bundle without .app was made")
 	}
 	if !sameFile(exe, exe) || sameFile(exe, app) {

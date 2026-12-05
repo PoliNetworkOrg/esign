@@ -79,9 +79,11 @@ type Options struct {
 	// CardWait is how long a signature waits for the card while a status check or the card watcher holds it;
 	// 3 seconds when zero.
 	CardWait time.Duration
-	// PrivacySettings opens the system settings where the user lets the agent read what a provider needs (see
-	// token.CodeAccessDenied); nil where the system has none.
+	// PrivacySettings opens the system settings where the user lets PoliNetwork eSign read what a provider needs
+	// (see token.CodeAccessDenied); nil where the system has none.
 	PrivacySettings func() error
+	// App serves the PoliNetwork eSign app's settings and updates (see app.go); nil leaves them out.
+	App AppHooks
 }
 
 // Backend is the part of the dashboard's API the agent uses.
@@ -104,6 +106,10 @@ type Server struct {
 	mem   *remembered
 
 	pins wrongPINs
+
+	// provMu guards provs, the providers in order of preference, which a new signing strategy replaces.
+	provMu sync.RWMutex
+	provs  []token.Provider
 }
 
 // New returns a server.
@@ -125,7 +131,37 @@ func New(opts Options) *Server {
 		opts.CardWait = defaultCardWait
 	}
 	sub, _ := fs.Sub(webFS, "web")
-	return &Server{opts: opts, card: make(cardLock, 1), static: http.FileServerFS(sub)}
+	return &Server{opts: opts, card: make(cardLock, 1), static: http.FileServerFS(sub), provs: opts.Providers}
+}
+
+// providers returns the providers in order of preference.
+func (s *Server) providers() []token.Provider {
+	s.provMu.RLock()
+	defer s.provMu.RUnlock()
+	return s.provs
+}
+
+// SetProviders replaces the providers once no signature is running, and returns the previous ones for the caller to
+// close. It fails when the card stays busy past ctx.
+func (s *Server) SetProviders(ctx context.Context, providers []token.Provider) ([]token.Provider, error) {
+	if !s.card.LockWithin(ctx, 30*time.Second) {
+		return nil, errors.New("a signature is in progress")
+	}
+	defer s.card.Unlock()
+	s.provMu.Lock()
+	defer s.provMu.Unlock()
+	old := s.provs
+	s.provs = providers
+	return old, nil
+}
+
+// RunIdle runs fn while no signature can start, and reports false without running it when the card is busy.
+func (s *Server) RunIdle(fn func() error) (bool, error) {
+	if !s.card.TryLock() {
+		return false, nil
+	}
+	defer s.card.Unlock()
+	return true, fn()
 }
 
 // defaultCardWait outlasts a status check, which the status pages make every 1.5 seconds.
@@ -171,6 +207,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/cancel", s.api(s.cancel))
 	mux.HandleFunc("POST /api/forget", s.api(s.forgetPIN))
 	mux.HandleFunc("POST /api/privacy-settings", s.api(s.privacySettings))
+	mux.HandleFunc("GET /api/app", s.api(s.app))
+	mux.HandleFunc("POST /api/settings", s.api(s.saveSettings))
+	mux.HandleFunc("POST /api/update", s.api(s.updateAction))
 	return s.guard(mux)
 }
 
@@ -347,9 +386,14 @@ func (s *Server) providerStatus(ctx context.Context, p token.Provider) token.Sta
 	return st
 }
 
+// statuses reports the providers up to the first one that is ready to sign: the ones after it would not be tried, and
+// asking them can be costly (the CIE middleware runs in a helper process, under Rosetta on Apple Silicon).
 func (s *Server) statuses(ctx context.Context) statusResponse {
 	res := statusResponse{Agent: "polinetwork-esign", Version: s.opts.Version, OS: osName()}
-	for _, p := range s.opts.Providers {
+	for _, p := range s.providers() {
+		if res.Ready {
+			break
+		}
 		st := s.providerStatus(ctx, p)
 		res.Providers = append(res.Providers, st)
 		if st.Available && st.CardPresent != nil && *st.CardPresent {
@@ -530,7 +574,7 @@ var fallbackCodes = map[token.Code]bool{
 func (s *Server) open(ctx context.Context, pin string) (token.Session, token.Provider, error) {
 	var firstErr, problem error
 	readers, available := false, false
-	for _, p := range s.opts.Providers {
+	for _, p := range s.providers() {
 		st := s.providerStatus(ctx, p)
 		readers = readers || len(st.Readers) > 0
 		available = available || st.Available

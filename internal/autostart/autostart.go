@@ -8,4 +8,4 @@ import "errors"
 const Label = "org.polinetwork.esign"
 
 // ErrNotInstalled is returned by Start when the agent is not registered.
-var ErrNotInstalled = errors.New("the agent is not set to start at login")
+var ErrNotInstalled = errors.New("PoliNetwork eSign is not set to start at login")

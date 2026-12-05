@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Builds the macOS app on a Mac: ./scripts/build-macos.sh [version]
 #
-# dist/PoliNetwork eSign.app holds a universal binary (arm64 + x86_64): the agent runs natively, and its x86_64
-# half runs the Intel-only official CIE middleware through Rosetta. Also writes dist/PoliNetwork-eSign-macos.zip and,
-# when hdiutil works, dist/PoliNetwork-eSign-macos.dmg. Their names carry no version, so that
-# releases/latest/download/<name> always downloads the latest release: the dashboard links the .dmg that way.
+# dist/PoliNetwork eSign.app holds two universal binaries (arm64 + x86_64): the window, "PoliNetwork eSign" (Rust,
+# gui/), the bundle's main executable; and the signing service, esign, which runs natively and whose x86_64 half runs
+# the Intel-only official CIE middleware through Rosetta. Also writes dist/PoliNetwork-eSign-macos.zip, which the
+# updater installs, and, when hdiutil works, dist/PoliNetwork-eSign-macos.dmg, to drag the app to Applications. Their
+# names carry no version, so that releases/latest/download/<name> always downloads the latest release: the dashboard
+# links the .dmg that way. Needs Go, Rust with both macOS targets, and Xcode's command-line tools.
 #
 # Signing: with MACOS_SIGN_IDENTITY set (a "Developer ID Application: …" identity in the keychain) the app is signed
 # with the hardened runtime; with APPLE_API_KEY_PATH, APPLE_API_KEY_ID and APPLE_API_ISSUER_ID also set, the zip and
@@ -26,8 +28,16 @@ done
 lipo -create -output "$work/esign" "$work/esign-arm64" "$work/esign-amd64"
 lipo -info "$work/esign"
 
-# The bundle layout and Info.plist come from the agent itself (internal/install), like `esign install` makes them.
-"$work/esign" bundle --out "$app"
+guis=()
+for target in aarch64-apple-darwin x86_64-apple-darwin; do
+	(cd gui && ESIGN_VERSION="$version" cargo build --release --locked --target "$target")
+	guis+=("gui/target/$target/release/esign-gui")
+done
+lipo -create -output "$work/gui" "${guis[@]}"
+lipo -info "$work/gui"
+
+# The bundle layout and Info.plist come from the service itself (internal/install).
+"$work/esign" bundle --gui "$work/gui" --out "$app"
 
 iconset="$work/AppIcon.iconset"
 mkdir -p "$iconset"
@@ -50,14 +60,15 @@ notarize_file() {
 }
 
 if [ -n "$identity" ]; then
-	# Developer ID with the hardened runtime, inside out. The entitlement lets the agent load the CIE middleware,
-	# which another team (IPZS) signs.
+	# Developer ID with the hardened runtime, inside out. The entitlement lets the service load the CIE middleware,
+	# which another team (IPZS) signs; the window loads nothing else.
 	codesign --force --options runtime --timestamp --entitlements packaging/macos/entitlements.plist \
 		--sign "$identity" "$app/Contents/MacOS/esign"
+	codesign --force --options runtime --timestamp --sign "$identity" "$app/Contents/MacOS/PoliNetwork eSign"
 	codesign --force --options runtime --timestamp --entitlements packaging/macos/entitlements.plist \
 		--sign "$identity" "$app"
 else
-	codesign --force --sign - --timestamp=none "$app"
+	codesign --force --deep --sign - --timestamp=none "$app"
 fi
 codesign --verify --strict --verbose=2 "$app"
 
@@ -79,6 +90,8 @@ rm -f "$dmg"
 staging="$work/dmg"
 mkdir -p "$staging"
 ditto "$app" "$staging/PoliNetwork eSign.app"
+# Drag the app onto Applications.
+ln -s /Applications "$staging/Applications"
 if hdiutil create -quiet -volname "PoliNetwork eSign" -srcfolder "$staging" -ov -format UDZO "$dmg"; then
 	if [ -n "$identity" ]; then codesign --force --timestamp --sign "$identity" "$dmg"; fi
 	if $notarize; then

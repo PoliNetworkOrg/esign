@@ -1,0 +1,115 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"sync"
+
+	"github.com/PoliNetworkOrg/esign/internal/config"
+	"github.com/PoliNetworkOrg/esign/internal/server"
+	"github.com/PoliNetworkOrg/esign/internal/update"
+)
+
+// service is the running `esign serve`: its configuration, providers, server and updater, and the settings the app
+// changes while it runs.
+type service struct {
+	path    string
+	dir     string
+	useSoft bool
+	// fixed is set when command-line flags choose the module, which the strategy then does not change.
+	fixed bool
+
+	// saving serialises saveSettings, which can wait for a signature; mu guards the fields below for short reads.
+	saving  sync.Mutex
+	mu      sync.Mutex
+	cfg     config.Config
+	specs   []providerSpec
+	srv     *server.Server
+	updater *update.Updater
+}
+
+func (s *service) config() config.Config {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cfg
+}
+
+func (s *service) close() {
+	s.mu.Lock()
+	specs := s.specs
+	s.specs = nil
+	s.mu.Unlock()
+	closeProviders(specs)
+}
+
+func (s *service) hooks() server.AppHooks {
+	return server.AppHooks{
+		Settings: func() server.AppSettings {
+			cfg := s.config()
+			return server.AppSettings{
+				Strategy:      cfg.Strategy,
+				StrategyFixed: s.fixed || cfg.ProvidersSet,
+				AutoUpdate:    cfg.AutoUpdates(),
+			}
+		},
+		SaveSettings: s.saveSettings,
+		Middleware:   s.middleware,
+		Update:       func() update.State { return s.updater.State() },
+		CheckUpdate:  func() { s.updater.Check() },
+		InstallUpdate: func() {
+			s.updater.Install()
+		},
+	}
+}
+
+func (s *service) middleware() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, spec := range s.specs {
+		if spec.Name == "cie-mw" {
+			return spec.Module
+		}
+	}
+	return firstExisting(cieModules())
+}
+
+// saveSettings writes the settings and applies them: a new strategy replaces the providers once no signature runs.
+func (s *service) saveSettings(ctx context.Context, set config.Settings) error {
+	s.saving.Lock()
+	defer s.saving.Unlock()
+	cur := s.config()
+	if set.Strategy != nil && *set.Strategy != cur.Strategy && (s.fixed || cur.ProvidersSet) {
+		return errors.New("the configuration file or the command line chooses the providers")
+	}
+	if err := config.Save(s.path, set); err != nil {
+		return err
+	}
+	cfg, err := config.Load(s.path)
+	if err != nil {
+		return err
+	}
+	// Keep what the command line set over the file.
+	cfg.Port, cfg.AllowedOrigins = cur.Port, cur.AllowedOrigins
+	cfg.PKCS11Module, cfg.OpenCIEModule = cur.PKCS11Module, cur.OpenCIEModule
+	if cfg.Strategy == cur.Strategy {
+		cfg.Providers = cur.Providers
+		s.mu.Lock()
+		s.cfg = cfg
+		s.mu.Unlock()
+		return nil
+	}
+	specs, err := buildProviders(cfg, s.dir, s.useSoft)
+	if err != nil {
+		return err
+	}
+	if _, err := s.srv.SetProviders(ctx, providersOf(specs)); err != nil {
+		closeProviders(specs)
+		return err
+	}
+	s.mu.Lock()
+	old := s.specs
+	s.cfg, s.specs = cfg, specs
+	s.mu.Unlock()
+	go closeProviders(old)
+	return nil
+}

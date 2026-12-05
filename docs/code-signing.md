@@ -12,7 +12,7 @@ releases never break.
 - **What is signed:** only binaries built by this repository's Release workflow from a tagged commit of `main`.
 - **Who approves:** PoliNetwork APS maintainers with write access to this repository review and merge every change;
   a release is a tag pushed by a maintainer.
-- **Privacy:** the agent sends nothing to PoliNetwork or third parties except the signing request the user starts
+- **Privacy:** PoliNetwork eSign sends nothing to PoliNetwork or third parties except the signing request the user starts
   from the PoliNetwork dashboard: the signer's certificate and the signature of one document digest. The PIN never
   leaves the computer.
 
@@ -45,7 +45,7 @@ of the PoliNetwork APS Apple Developer account (team `842636PS9J`); Admins can't
    ```
 
 5. Push a new tag (`git tag -a v0.1.2 -m … && git push origin v0.1.2`). The macOS job signs with the hardened runtime and
-   the `com.apple.security.cs.disable-library-validation` entitlement (the agent loads the CIE middleware, signed by
+   the `com.apple.security.cs.disable-library-validation` entitlement (the service loads the CIE middleware, signed by
    IPZS), notarizes the `.zip` and the `.dmg` and staples the tickets.
 
 Secrets used: `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`,
@@ -58,7 +58,10 @@ SignPath Foundation signs open-source projects for free; the certificate names "
 1. Apply at <https://signpath.org/apply> for `PoliNetworkOrg/esign` (MIT, public, automated builds, released
    since v0.1.0). Point them to this policy.
 2. Once approved, in SignPath create (or receive) a project with a GitHub trusted build system, an artifact
-   configuration that signs `esign.exe` inside the Windows `.zip`, and a release signing policy.
+   configuration that signs `esign.exe` and `PoliNetwork eSign.exe` inside the Windows `.zip`, and
+   `PoliNetwork-eSign-Setup.exe` (the installer; the updater requires a signed installer once the running version is
+   signed), and a release signing policy. The installer packs the programs before SignPath sees them, so they are
+   signed inside the `.zip` only until the build signs them before `makensis` runs.
 3. Set the repository variables and secret:
 
    ```sh
@@ -69,7 +72,7 @@ SignPath Foundation signs open-source projects for free; the certificate names "
    gh secret set SIGNPATH_API_TOKEN --repo PoliNetworkOrg/esign   # a CI user's API token
    ```
 
-The next tagged release submits the Windows build to SignPath and publishes the signed zip.
+The next tagged release submits the Windows build to SignPath and publishes the signed zip and installer.
 
 **Alternative with PoliNetwork as publisher:** Azure Artifact Signing (formerly Trusted Signing), about $9.99 a month,
 needs a paid (not sponsored or credit-only) Azure subscription and verification of PoliNetwork APS as an organization.

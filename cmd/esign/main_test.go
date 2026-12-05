@@ -317,3 +317,19 @@ func TestWorkerPairsCIE(t *testing.T) {
 	}
 	t.Logf("paired in the worker (%v), signed as %s, verified", caches(), s.Certificate().Subject.CommonName)
 }
+
+func TestPrefersMiddleware(t *testing.T) {
+	for _, c := range []struct {
+		providers []string
+		want      bool
+	}{
+		{config.ProviderOrder(config.StrategyBuiltin), false},
+		{config.ProviderOrder(config.StrategyMiddleware), true},
+		{[]string{"opencie", "cie-mw"}, true},
+		{[]string{"soft"}, false},
+	} {
+		if got := prefersMiddleware(c.providers); got != c.want {
+			t.Errorf("prefersMiddleware(%v) = %v", c.providers, got)
+		}
+	}
+}

@@ -87,7 +87,7 @@ func EnsureRunning(ctx context.Context, port int, exe string, start func() error
 		}
 	}
 	if !WaitRunning(ctx, port, 15*time.Second) {
-		return fmt.Errorf("the agent did not start on port %d", port)
+		return fmt.Errorf("PoliNetwork eSign did not start on port %d", port)
 	}
 	return nil
 }

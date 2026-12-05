@@ -132,10 +132,10 @@ func Choose(goos, goarch string, moduleArchs, selfArchs []string, isolate bool) 
 			}
 		}
 		if slices.Contains(moduleArchs, "amd64") {
-			return Plan{}, fmt.Errorf("the module is %s only and this agent build has no x86_64 code: install the universal build", MacArchName(have))
+			return Plan{}, fmt.Errorf("the module is %s only and this PoliNetwork eSign build has no x86_64 code: install the universal build", MacArchName(have))
 		}
 	}
-	return Plan{}, fmt.Errorf("the module is built for %s, the agent runs on %s", have, goarch)
+	return Plan{}, fmt.Errorf("the module is built for %s, PoliNetwork eSign runs on %s", have, goarch)
 }
 
 // Command builds the child's argv for plan: the agent's executable with args, run through `arch` when the child

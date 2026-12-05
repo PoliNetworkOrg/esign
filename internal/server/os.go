@@ -26,13 +26,13 @@ func download(goos string) downloadLink {
 		return downloadLink{
 			URL:    latestRelease + "/download/PoliNetwork-eSign-macos.dmg",
 			Label:  "Download for macOS",
-			Update: "Download the new one, open it and open PoliNetwork eSign inside: it replaces this one.",
+			Update: "Download the new one, open it and drag PoliNetwork eSign to Applications: it replaces this one and updates itself from then on.",
 		}
 	case "windows":
 		return downloadLink{
-			URL:    latestRelease + "/download/PoliNetwork-eSign-windows-amd64.zip",
+			URL:    latestRelease + "/download/PoliNetwork-eSign-Setup.exe",
 			Label:  "Download for Windows",
-			Update: "Download the new one, extract it and open esign.exe: it replaces this one.",
+			Update: "Download the installer and run it: it replaces this one and updates itself from then on.",
 		}
 	}
 	return downloadLink{

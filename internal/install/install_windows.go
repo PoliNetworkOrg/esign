@@ -132,13 +132,7 @@ func Install(src, version string) (Result, error) {
 		}
 	}
 	quoted := `"` + exe + `"`
-	if err := setValues(schemeKey, map[string]any{"": "URL:PoliNetwork eSign", "URL Protocol": ""}); err != nil {
-		return res, err
-	}
-	if err := setValues(schemeKey+`\DefaultIcon`, map[string]any{"": quoted + ",0"}); err != nil {
-		return res, err
-	}
-	if err := setValues(schemeKey+`\shell\open\command`, map[string]any{"": quoted + " " + URLHandlerArg + ` "%1"`}); err != nil {
+	if err := registerLink(exe); err != nil {
 		return res, err
 	}
 	if err := setValues(uninstallKey, map[string]any{
@@ -156,8 +150,58 @@ func Install(src, version string) (Result, error) {
 	return res, autostart.Install(exe)
 }
 
+// UninstallerName is what the installer (packaging/windows/installer.nsi) writes next to the app: it marks an
+// installation the installer manages, with its own "Installed apps" entry.
+const UninstallerName = "Uninstall PoliNetwork eSign.exe"
+
+// managed reports whether the installer installed exe.
+func managed(exe string) bool {
+	_, err := os.Stat(filepath.Join(filepath.Dir(exe), UninstallerName))
+	return err == nil
+}
+
+// registerLink makes exe handle polinetwork-esign:// links.
+func registerLink(exe string) error {
+	quoted := `"` + exe + `"`
+	if err := setValues(schemeKey, map[string]any{"": "URL:PoliNetwork eSign", "URL Protocol": ""}); err != nil {
+		return err
+	}
+	if err := setValues(schemeKey+`\DefaultIcon`, map[string]any{"": quoted + ",0"}); err != nil {
+		return err
+	}
+	return setValues(schemeKey+`\shell\open\command`, map[string]any{"": quoted + " " + URLHandlerArg + ` "%1"`})
+}
+
+// Setup registers an installation the installer made where it is: the polinetwork-esign:// link and the start at
+// login. It removes the copy that versions up to 0.4 kept in %LOCALAPPDATA%\PoliNetwork\eSign. A copy the installer
+// did not make (the .zip) is installed as Install does.
+func Setup(exe, version string) (Result, error) {
+	if !managed(exe) {
+		return Install(exe, version)
+	}
+	res := Result{Exe: exe}
+	removeLegacy()
+	if old, _, err := Location(); err == nil && !sameFile(old, exe) {
+		if _, err := os.Stat(old); err == nil {
+			stopRunning(old)
+			_ = os.Remove(old)
+			_ = os.Remove(filepath.Dir(old))
+		}
+		// The installer's own entry replaces the one versions up to 0.4 wrote.
+		_ = deleteTree(uninstallKey)
+	}
+	if err := registerLink(exe); err != nil {
+		return res, err
+	}
+	if registered, ok := autostart.Installed(); ok && sameFile(registered, exe) {
+		return res, autostart.Start()
+	}
+	return res, autostart.Install(exe)
+}
+
 // Uninstall stops the agent, removes its login entry, link handler and "Installed apps" entry, and deletes the
-// installed copy (after this process exits, when it is that copy).
+// installed copy (after this process exits, when it is that copy). The installer's uninstaller removes its own files
+// and entry.
 func Uninstall(self string) ([]string, error) {
 	exe, _, err := Location()
 	if err != nil {
@@ -206,3 +250,6 @@ func Uninstall(self string) ([]string, error) {
 func Describe() []string {
 	return []string{autostart.Describe(), `link handler HKCU\` + schemeKey, `HKCU\` + uninstallKey}
 }
+
+// guiName is the window's executable, next to the service's.
+const guiName = "PoliNetwork eSign.exe"

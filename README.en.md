@@ -16,7 +16,7 @@
 
 [![Download for macOS](https://img.shields.io/badge/macOS-Download%20.dmg-111111?style=for-the-badge)](https://github.com/PoliNetworkOrg/esign/releases/latest/download/PoliNetwork-eSign-macos.dmg)
 &nbsp;
-[![Download for Windows](https://img.shields.io/badge/Windows-Download%20.zip-0067b8?style=for-the-badge)](https://github.com/PoliNetworkOrg/esign/releases/latest/download/PoliNetwork-eSign-windows-amd64.zip)
+[![Download for Windows](https://img.shields.io/badge/Windows-Download%20the%20installer-0067b8?style=for-the-badge)](https://github.com/PoliNetworkOrg/esign/releases/latest/download/PoliNetwork-eSign-Setup.exe)
 &nbsp;
 [![Download for Linux](https://img.shields.io/badge/Linux-.deb%20%C2%B7%20.rpm%20%C2%B7%20Arch-e95420?style=for-the-badge)](#linux)
 
@@ -34,13 +34,17 @@ window opens, you place the card on the reader, type your PIN and the document i
 
 Your PIN stays on your computer: neither the dashboard nor PoliNetwork ever sees it.
 
+The **PoliNetwork eSign** app shows whether the reader and the card are ready, which signing method is in use, the
+installed version and updates. It updates itself: no more downloading a new file for every version.
+
 ## What you need
 
 - **Your CIE** (Carta d'Identità Elettronica 3.0) and its **full 8-digit PIN**.
 - **An NFC smart-card reader**, for example the bit4id miniLector AIR NFC.
-- **The CIE ID app**, the official one from the Italian Ministry of the Interior
-  ([official site](https://www.cartaidentita.interno.gov.it/pa-e-imprese/documentazione-middleware-cie/); on the Mac
-  App Store it is called "Software CIE"). Required on macOS, recommended on Windows and Linux.
+
+Nothing else: PoliNetwork eSign talks to the card directly, with no CIE ID, no pairing and no special permissions. If
+you already have **CIE ID** you can keep it: the two programs coexist and share the reader. If you prefer, signatures
+can go through CIE ID's middleware instead (in the app: **Advanced → CIE middleware first**).
 
 ## Install
 
@@ -49,20 +53,20 @@ log in.
 
 ### macOS
 
-1. Install **CIE ID** from the Mac App Store and open it. If your Mac offers to install Rosetta, accept.
-2. In CIE ID, **pair your card** by typing the 8-digit PIN. If pairing fails, write to
-   [it@polinetwork.org](mailto:it@polinetwork.org).
-3. [Download the `.dmg`](https://github.com/PoliNetworkOrg/esign/releases/latest/download/PoliNetwork-eSign-macos.dmg),
-   open it and launch **PoliNetwork eSign**. Confirm if macOS asks whether to open an app downloaded from the internet.
-4. The first time you sign, macOS asks whether PoliNetwork eSign may access data from other apps: choose **Allow**. If
-   it never asks, the program's page takes you to the right setting.
+1. [Download the `.dmg`](https://github.com/PoliNetworkOrg/esign/releases/latest/download/PoliNetwork-eSign-macos.dmg)
+   and open it.
+2. Drag **PoliNetwork eSign** onto the **Applications** folder.
+3. Open PoliNetwork eSign from Applications (or Launchpad): it sets itself up, and its window shows the reader and the
+   card.
 
 ### Windows
 
-1. Install **CIE ID** (recommended).
-2. [Download the `.zip`](https://github.com/PoliNetworkOrg/esign/releases/latest/download/PoliNetwork-eSign-windows-amd64.zip),
-   extract it and double-click `esign.exe`.
-3. If Windows shows a blue warning (SmartScreen), choose **More info → Run anyway**.
+1. [Download the installer](https://github.com/PoliNetworkOrg/esign/releases/latest/download/PoliNetwork-eSign-Setup.exe)
+   and run it.
+2. If Windows shows a blue warning (SmartScreen), choose **More info → Run anyway**.
+3. When it finishes, open **PoliNetwork eSign** (it is also in the Start menu).
+
+To uninstall: **Settings → Apps → Installed apps → PoliNetwork eSign**.
 
 ### Linux
 
@@ -77,12 +81,14 @@ needed to read the card.
 | **Arch, Manjaro, EndeavourOS**    | download the `.pkg.tar.zst` and run `sudo pacman -U ./polinetwork-esign-*.pkg.tar.zst`                            |
 | **Others**                        | see the [technical documentation](docs/TECHNICAL.md#linux)                                                        |
 
-On Debian, Ubuntu and Fedora, updates come with the rest of the system.
+On Debian, Ubuntu and Fedora, updates come with the rest of the system. The app is in the applications menu as
+**PoliNetwork eSign**.
 
 ## Getting started
 
-There is nothing to turn on by hand: when installation finishes, your browser opens the program's page
-(<http://127.0.0.1:47321/>). Place the CIE on the reader: when the page says **Ready to sign**, you're all set.
+There is nothing to turn on by hand: open the **PoliNetwork eSign** app and place the CIE on the reader. When the window
+says **Reader connected** and **CIE ready**, you're all set. The signing service keeps running when you close the
+window, and starts by itself every time you log in.
 
 To sign:
 
@@ -93,8 +99,9 @@ To sign:
 If the dashboard says PoliNetwork eSign is not running, press **Start PoliNetwork eSign** or open the program again.
 You can sign up to 10 documents at once with a single PIN.
 
-**Updating:** when a new version is required, the signing window tells you and gives you the link. On macOS and
-Windows, just download it and open it: it replaces the old one.
+**Updates:** on macOS and Windows PoliNetwork eSign checks for new versions by itself, downloads them, verifies their
+signature and installs them when you are not signing. In the app, under **Version and updates**, you can check now,
+install by hand or turn automatic updates off. On Linux, updates come through the package manager.
 
 ## Security
 
@@ -108,7 +115,8 @@ Windows, just download it and open it: it replaces the old one.
   program never retries on its own and warns you before the last attempt.
 - **"Remember the PIN for 30 minutes"** saves you from retyping it for half an hour. The PIN is kept in memory only
   (never saved to disk) and is forgotten as soon as you remove the card. **Don't use it on shared computers.**
-- **Download the program only from this page.** Every release has a `SHA256SUMS.txt` file to verify the downloads.
+- **Download the program only from this page.** Every release has a `SHA256SUMS.txt` file to verify the downloads;
+  automatic updates check it by themselves, along with PoliNetwork's digital signature.
 
 ## Problems?
 
@@ -117,8 +125,8 @@ shows your PIN):
 
 | System  | Command (in Terminal / PowerShell)                                                      |
 | ------- | --------------------------------------------------------------------------------------- |
-| macOS   | `~/Applications/PoliNetwork\ eSign.app/Contents/MacOS/esign doctor`                     |
-| Windows | `& "$env:LOCALAPPDATA\PoliNetwork\eSign\esign.exe" doctor > "$HOME\Desktop\doctor.txt"` |
+| macOS   | `/Applications/PoliNetwork\ eSign.app/Contents/MacOS/esign doctor`                                  |
+| Windows | `& "$env:LOCALAPPDATA\Programs\PoliNetwork eSign\esign.exe" doctor > "$HOME\Desktop\doctor.txt"`   |
 | Linux   | `polinetwork-esign doctor`                                                              |
 
 Fixes for the most common problems are in the [technical documentation](docs/TECHNICAL.md#troubleshooting).

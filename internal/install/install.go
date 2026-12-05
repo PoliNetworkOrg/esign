@@ -30,6 +30,15 @@ type Result struct {
 	App string
 }
 
+// GUIPath returns the app's window next to the service executable exe, or "" when there is none (a build without it).
+func GUIPath(exe string) string {
+	path := filepath.Join(filepath.Dir(exe), guiName)
+	if _, err := os.Stat(path); err != nil {
+		return ""
+	}
+	return path
+}
+
 // URLHandlerArg is the subcommand the link handler runs, followed by the URL.
 const URLHandlerArg = "open-url"
 
@@ -95,7 +104,7 @@ func DesktopEntry(exe string) string {
 	return fmt.Sprintf(`[Desktop Entry]
 Type=Application
 Name=PoliNetwork eSign
-Comment=Starts the agent that signs PDFs with your CIE for the PoliNetwork dashboard
+Comment=Starts PoliNetwork eSign, which signs PDFs with your CIE for the PoliNetwork dashboard
 Exec=%s %s %%u
 Terminal=false
 NoDisplay=true
