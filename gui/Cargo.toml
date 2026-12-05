@@ -25,3 +25,7 @@ lto = "thin"
 codegen-units = 1
 strip = true
 panic = "abort"
+
+# gpui's HTTP client pulls xattr 0.2.3, which no longer builds on Linux: see patches/xattr/PATCHED.md.
+[patch.crates-io]
+xattr = { path = "patches/xattr" }
