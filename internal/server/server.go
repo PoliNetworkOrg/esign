@@ -794,7 +794,7 @@ var messageOf = map[token.Code]string{
 	token.CodeCardRemoved:       "The card moved away from the reader. Keep the CIE still on the reader and try again.",
 	token.CodeMiddlewareMissing: "CIE ID is not set up on this computer.",
 	token.CodeNotPaired:         "This CIE is not paired with this computer yet. Pair it in CIE ID, then sign again.",
-	token.CodeAccessDenied:      "macOS does not let PoliNetwork eSign read the card pairing saved by CIE ID. Turn on PoliNetwork eSign in System Settings > Privacy & Security > Full Disk Access, then sign again.",
+	token.CodeAccessDenied:      "macOS does not let PoliNetwork eSign read the card pairing saved by CIE ID. Open Privacy settings, turn on PoliNetwork eSign in Full Disk Access, then sign again.",
 	token.CodeCardUnsupported:   "This card is not a supported CIE.",
 	token.CodeCardUntrusted:     "This card could not be verified as a genuine CIE, so the PIN was not sent to it.",
 	token.CodeNotFound:          "No signing certificate found on the card.",

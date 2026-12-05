@@ -43,7 +43,7 @@ func plistString(path, key string) string {
 }
 
 // privacySettings opens Full Disk Access in System Settings, which also grants reading CIE ID's pairing cache: macOS
-// lets no program ask for it.
+// lets no program ask for it. The agent lists itself there when it finds the cache blocked (touchFullDiskAccess).
 func privacySettings() error {
 	return exec.Command("/usr/bin/open", "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles").Run()
 }

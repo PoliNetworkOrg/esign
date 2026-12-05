@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
 	"github.com/PoliNetworkOrg/esign/internal/config"
 	"github.com/PoliNetworkOrg/esign/internal/token"
@@ -111,9 +112,23 @@ func pairingCache(home string) string {
 func checkPairingCache(home string) error {
 	dir := pairingCache(home)
 	if _, err := os.ReadDir(dir); errors.Is(err, fs.ErrPermission) {
+		listForFullDiskAccess.Do(touchFullDiskAccess)
 		return token.Errorf(token.CodeAccessDenied, "macOS does not let PoliNetwork eSign read %s", dir)
 	}
 	return nil
+}
+
+// listForFullDiskAccess makes the app appear in System Settings > Privacy & Security > Full Disk Access, once per
+// process, so that the user only turns it on.
+var listForFullDiskAccess sync.Once
+
+// touchFullDiskAccess opens a file that only Full Disk Access can read: macOS refuses and lists the app, toggle off,
+// in Full Disk Access (as Apple DTS describes; access(2) is not enough). It works only for an app in a usual location
+// such as ~/Applications, not one run from a temporary folder.
+func touchFullDiskAccess() {
+	if f, err := os.Open("/Library/Application Support/com.apple.TCC/TCC.db"); err == nil {
+		_ = f.Close()
+	}
 }
 
 // softwareCIEHome returns a HOME with which the App Store middleware finds the pairing cache that the Software CIE app
