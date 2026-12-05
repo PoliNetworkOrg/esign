@@ -67,4 +67,7 @@ func TestCheckRunsBeforeTheModule(t *testing.T) {
 	if err != denied || token.PINSent(err) {
 		t.Fatalf("Open = %v, want the check's error without PINSent", err)
 	}
+	if st := p.Status(context.Background()); st.Available || st.Problem != token.CodeAccessDenied {
+		t.Fatalf("Status = %+v, want the check's problem", st)
+	}
 }

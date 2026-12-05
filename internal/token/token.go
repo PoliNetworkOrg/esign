@@ -55,6 +55,9 @@ type Status struct {
 	Readers []string `json:"readers,omitempty"`
 	// CardPresent is true when a card is on a reader, when the provider can tell.
 	CardPresent *bool `json:"cardPresent,omitempty"`
+	// Problem is why an unavailable provider cannot be used, when the user can fix it outside the agent, such as
+	// CodeAccessDenied. Detail says more.
+	Problem Code `json:"problem,omitempty"`
 }
 
 // Code classifies errors so the dashboard can explain them.

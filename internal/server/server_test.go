@@ -901,3 +901,54 @@ func TestStatusCard(t *testing.T) {
 		t.Errorf("provider that cannot tell: %q", st.Card)
 	}
 }
+
+// blocked is a provider that the system keeps from reading what it needs: unavailable, with a problem.
+type blocked struct{ opened int }
+
+func (b *blocked) Name() string { return "blocked" }
+func (b *blocked) Status(context.Context) token.Status {
+	return token.Status{Provider: "blocked", Problem: token.CodeAccessDenied, Detail: "denied"}
+}
+func (b *blocked) Open(context.Context, string) (token.Session, error) {
+	b.opened++
+	return nil, token.Errorf(token.CodeAccessDenied, "denied")
+}
+
+// TestBlockedProvider: a blocked provider is skipped for the next one, and explains the failure when none works.
+func TestBlockedProvider(t *testing.T) {
+	b := &blocked{}
+	card, err := soft.New("12345678")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(Options{Port: 47321, AllowedOrigins: []string{dashboard}, Providers: []token.Provider{b, card}, Version: "test"})
+	session, p, err := s.open(t.Context(), "12345678")
+	if err != nil || p != card || b.opened != 0 {
+		t.Fatalf("open: provider %v, error %v, blocked opened %d times", p, err, b.opened)
+	}
+	_ = session.Close()
+
+	s = New(Options{Port: 47321, AllowedOrigins: []string{dashboard}, Providers: []token.Provider{b}, Version: "test"})
+	if _, _, err := s.open(t.Context(), "12345678"); token.CodeOf(err) != token.CodeAccessDenied || token.PINSent(err) {
+		t.Fatalf("only blocked: %v", err)
+	}
+}
+
+func TestPrivacySettings(t *testing.T) {
+	s, _, _ := setup(t)
+	rec := do(t, s, req{method: "POST", path: "/api/privacy-settings", origin: "http://" + host, body: map[string]any{}})
+	if rec.Code != http.StatusNotFound || errorCode(rec) != "not_supported" {
+		t.Fatalf("without settings: %d %s", rec.Code, rec.Body)
+	}
+	opened := 0
+	s.opts.PrivacySettings = func() error { opened++; return nil }
+	rec = do(t, s, req{method: "POST", path: "/api/privacy-settings", origin: "http://" + host, body: map[string]any{}})
+	if rec.Code != http.StatusOK || opened != 1 {
+		t.Fatalf("open: %d %s, opened %d times", rec.Code, rec.Body, opened)
+	}
+	// Another site cannot make the agent open System Settings.
+	rec = do(t, s, req{method: "POST", path: "/api/privacy-settings", origin: dashboard, site: "cross-site", body: map[string]any{}})
+	if rec.Code != http.StatusForbidden || opened != 1 {
+		t.Fatalf("cross-site: %d, opened %d times", rec.Code, opened)
+	}
+}

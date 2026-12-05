@@ -42,6 +42,12 @@ func plistString(path, key string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// privacySettings opens Full Disk Access in System Settings, which also grants reading CIE ID's pairing cache: macOS
+// lets no program ask for it.
+func privacySettings() error {
+	return exec.Command("/usr/bin/open", "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles").Run()
+}
+
 // systemNotes reports the CIE ID app and the cards paired in it. Pairing the card in CIE ID is the setup check on
 // macOS: a card that pairs there signs here too.
 func systemNotes() []string {

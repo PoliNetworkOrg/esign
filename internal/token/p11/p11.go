@@ -114,6 +114,12 @@ func (p *Provider) Status(context.Context) token.Status {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	st := token.Status{Provider: p.opts.Name}
+	if p.opts.Check != nil {
+		if err := p.opts.Check(); err != nil {
+			st.Problem, st.Detail = token.CodeOf(err), err.Error()
+			return st
+		}
+	}
 	ctx, err := p.load()
 	if err != nil {
 		st.Detail = err.Error()

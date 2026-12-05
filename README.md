@@ -66,9 +66,7 @@ works with PoliNetwork eSign too; if it does not, write to it@polinetwork.org. T
 
 1. Download [`PoliNetwork-eSign-macos.dmg`](https://github.com/PoliNetworkOrg/esign/releases/latest/download/PoliNetwork-eSign-macos.dmg)
    (or the `.zip`) and open it.
-2. Open **PoliNetwork eSign**. The app is not notarized yet, so macOS refuses the first time: open
-   **System Settings > Privacy & Security**, choose **Open Anyway** next to the message about PoliNetwork eSign,
-   and confirm.
+2. Open **PoliNetwork eSign** and confirm when macOS asks whether to open an app downloaded from the internet.
 3. The app copies itself to `~/Applications`, starts at login (it appears in **System Settings > General > Login
    Items**) and opens `http://127.0.0.1:47321/` in your browser. The page shows whether the reader, the CIE and the
    signing software are ready: with the CIE on the reader it says "Ready to sign".
@@ -76,8 +74,10 @@ works with PoliNetwork eSign too; if it does not, write to it@polinetwork.org. T
 CIE ID's middleware is built for Intel Macs only. On Apple Silicon the agent runs it in a helper process under Rosetta,
 which opening CIE ID installs (or run `softwareupdate --install-rosetta`). The first time you sign, macOS asks whether
 **PoliNetwork eSign** may access data from other apps: allow it, so the agent can read the card pairing that CIE ID
-keeps in its own folder. If macOS never asks, or the access was denied, turn on **PoliNetwork eSign** in **System
-Settings > Privacy & Security > Full Disk Access**. Until then the agent falls back to its built-in CIE support.
+keeps in its own folder. If macOS never asks, or the access was denied, the agent's page (`http://127.0.0.1:47321/`)
+says so and opens **System Settings > Privacy & Security > Full Disk Access**, where you turn on
+**PoliNetwork eSign**. Until then the agent falls back to its built-in CIE support. Releases before 0.4.1 were not
+signed by PoliNetwork, and macOS forgot the access at every update.
 
 ### Windows
 

@@ -39,3 +39,33 @@ function describeStatus(status) {
     : undefined
   return { ready: reader.ok && Boolean(card?.ok) && software.ok, reader, card, software }
 }
+
+/** The software that macOS does not let the agent read what it needs (code access_denied), or "" when none. */
+function accessDenied(status) {
+  const p = status.providers.find((p) => p.problem === "access_denied")
+  return p ? SOFTWARE[p.provider] || p.provider : ""
+}
+
+/** Asks the agent to open the system settings where the user turns the access on. */
+async function openPrivacySettings() {
+  const res = await fetch("/api/privacy-settings", {
+    method: "POST",
+    headers: { "X-PN-eSign": "1", "Content-Type": "application/json" },
+    body: "{}",
+    cache: "no-store",
+  })
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error?.message || "Could not open System Settings.")
+}
+
+/** Wires button to open the privacy settings, showing a failure in error. */
+function privacyButton(button, error) {
+  button.addEventListener("click", async () => {
+    error.hidden = true
+    try {
+      await openPrivacySettings()
+    } catch (e) {
+      error.textContent = e.message
+      error.hidden = false
+    }
+  })
+}

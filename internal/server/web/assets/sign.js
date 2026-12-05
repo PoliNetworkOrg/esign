@@ -124,7 +124,14 @@ const START_AGAIN = "Close this window and start again from the dashboard."
  * explains it instead of waiting for the window.
  */
 function fatal(message, options = {}) {
-  const { code = "internal", title = "Cannot sign", hint = START_AGAIN, setup = false, download = false } = options
+  const {
+    code = "internal",
+    title = "Cannot sign",
+    hint = START_AGAIN,
+    setup = false,
+    download = false,
+    privacy = false,
+  } = options
   stopPolling()
   notify("error", code, { message, fatal: true })
   $("fatal-title").textContent = title
@@ -135,6 +142,8 @@ function fatal(message, options = {}) {
   if (setup) $("fatal-setup").href = new URL("/dashboard/esign/setup", origin).href
   $("fatal-setup-row").hidden = !setup
   $("fatal-download").hidden = !download
+  $("fatal-privacy").hidden = !privacy
+  $("fatal-privacy-error").hidden = true
   show("fatal")
   // The control that had the focus is gone: move it to the heading, as the done screen does, so it is announced.
   $("fatal-title").focus()
@@ -183,7 +192,8 @@ function outdated() {
 function fatalError(error) {
   const setup = SETUP.has(error?.code)
   const hint = setup || EXPLAINED.has(error?.code) ? "" : START_AGAIN
-  fatal(errorText(error) || "The signature failed.", { code: error?.code, hint, setup })
+  const privacy = error?.code === "access_denied"
+  fatal(errorText(error) || "The signature failed.", { code: error?.code, hint, setup, privacy })
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
@@ -676,6 +686,7 @@ $("retry").addEventListener("click", () => {
   showForm(again, again.map((d) => d.ticket))
 })
 
+privacyButton($("fatal-privacy"), $("fatal-privacy-error"))
 for (const button of document.querySelectorAll("[data-close]")) button.addEventListener("click", () => window.close())
 
 // Timers slow down in a covered window or a sleeping laptop: check again as soon as the window shows.

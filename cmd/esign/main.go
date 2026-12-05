@@ -187,11 +187,12 @@ func main() {
 	}
 
 	srv := server.New(server.Options{
-		Port:           cfg.Port,
-		AllowedOrigins: cfg.AllowedOrigins,
-		Providers:      providersOf(specs),
-		Version:        version,
-		Logger:         logger,
+		Port:            cfg.Port,
+		AllowedOrigins:  cfg.AllowedOrigins,
+		Providers:       providersOf(specs),
+		Version:         version,
+		Logger:          logger,
+		PrivacySettings: privacySettings,
 	})
 	logger.Info("PoliNetwork eSign listening", "address", fmt.Sprintf("http://127.0.0.1:%d", cfg.Port), "origins", cfg.AllowedOrigins, "version", version)
 	if err := srv.ListenAndServe(ctx); err != nil && !errors.Is(err, http.ErrServerClosed) {

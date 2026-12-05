@@ -49,6 +49,9 @@ func attachConsole() bool {
 	return true
 }
 
+// privacySettings is nil: no provider here needs a system permission.
+var privacySettings func() error
+
 // serviceLog is the agent's log when nobody sees its output: started at login or by a link. It is restarted when it
 // grows past 1 MB.
 func serviceLog(dir string) io.Writer {

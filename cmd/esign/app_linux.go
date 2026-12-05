@@ -13,6 +13,9 @@ func openedAsApp() bool { return false }
 // attachConsole reports whether output reaches the user: systemd and terminals capture stderr.
 func attachConsole() bool { return true }
 
+// privacySettings is nil: no provider here needs a system permission.
+var privacySettings func() error
+
 func serviceLog(string) io.Writer { return os.Stderr }
 
 func osVersion() string {
