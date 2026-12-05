@@ -502,6 +502,7 @@ var fallbackCodes = map[token.Code]bool{
 	token.CodeNoCard:            true,
 	token.CodeMiddlewareMissing: true,
 	token.CodeNotPaired:         true,
+	token.CodeAccessDenied:      true,
 	token.CodeCardUnsupported:   true,
 }
 
@@ -752,6 +753,7 @@ var statusOf = map[token.Code]int{
 	token.CodeCardRemoved:       http.StatusServiceUnavailable,
 	token.CodeMiddlewareMissing: http.StatusServiceUnavailable,
 	token.CodeNotPaired:         http.StatusServiceUnavailable,
+	token.CodeAccessDenied:      http.StatusServiceUnavailable,
 	token.CodeCardUnsupported:   http.StatusUnprocessableEntity,
 	token.CodeCardUntrusted:     http.StatusUnprocessableEntity,
 	token.CodeNotFound:          http.StatusNotFound,
@@ -767,6 +769,7 @@ var messageOf = map[token.Code]string{
 	token.CodeCardRemoved:       "The card moved away from the reader. Keep the CIE still on the reader and try again.",
 	token.CodeMiddlewareMissing: "CIE ID is not set up on this computer.",
 	token.CodeNotPaired:         "This CIE is not paired with this computer yet. Pair it in CIE ID, then sign again.",
+	token.CodeAccessDenied:      "macOS does not let PoliNetwork eSign read the card pairing saved by CIE ID. Turn on PoliNetwork eSign in System Settings > Privacy & Security > Full Disk Access, then sign again.",
 	token.CodeCardUnsupported:   "This card is not a supported CIE.",
 	token.CodeCardUntrusted:     "This card could not be verified as a genuine CIE, so the PIN was not sent to it.",
 	token.CodeNotFound:          "No signing certificate found on the card.",
