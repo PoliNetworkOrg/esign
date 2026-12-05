@@ -79,6 +79,9 @@ type Options struct {
 	// CardWait is how long a signature waits for the card while a status check or the card watcher holds it;
 	// 3 seconds when zero.
 	CardWait time.Duration
+	// PrivacySettings opens the system settings where the user lets the agent read what a provider needs (see
+	// token.CodeAccessDenied); nil where the system has none.
+	PrivacySettings func() error
 }
 
 // Backend is the part of the dashboard's API the agent uses.
@@ -167,6 +170,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/sign", s.api(s.sign))
 	mux.HandleFunc("POST /api/cancel", s.api(s.cancel))
 	mux.HandleFunc("POST /api/forget", s.api(s.forgetPIN))
+	mux.HandleFunc("POST /api/privacy-settings", s.api(s.privacySettings))
 	return s.guard(mux)
 }
 
@@ -371,6 +375,20 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
+// privacySettings opens the system's privacy settings for the user, who turns the access on there.
+func (s *Server) privacySettings(w http.ResponseWriter, _ *http.Request) {
+	if s.opts.PrivacySettings == nil {
+		writeError(w, http.StatusNotFound, "not_supported", "This system has no privacy settings to open.")
+		return
+	}
+	if err := s.opts.PrivacySettings(); err != nil {
+		s.opts.Logger.Warn("open privacy settings", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal", "Could not open System Settings. Open it from the Apple menu.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "opened"})
+}
+
 // MaxTickets is how many documents the page can sign with one PIN.
 const MaxTickets = 10
 
@@ -508,15 +526,19 @@ var fallbackCodes = map[token.Code]bool{
 
 // open authenticates with the first provider that sees a card, falling back only when the provider says no PIN was
 // sent: a PIN that reached a module or card may have used an attempt, and must not be tried again elsewhere. When no
-// provider can be tried, the error says what is missing: a reader, CIE software or the card.
+// provider can be tried, the error says what is missing: a reader, CIE software, access to it, or the card.
 func (s *Server) open(ctx context.Context, pin string) (token.Session, token.Provider, error) {
-	var firstErr error
+	var firstErr, problem error
 	readers, available := false, false
 	for _, p := range s.opts.Providers {
 		st := s.providerStatus(ctx, p)
 		readers = readers || len(st.Readers) > 0
 		available = available || st.Available
 		if !usable(st) {
+			if st.Problem != "" && problem == nil {
+				s.opts.Logger.Warn("skip provider", "provider", p.Name(), "code", st.Problem, "detail", st.Detail)
+				problem = token.Errorf(st.Problem, "%s: %s", p.Name(), st.Detail)
+			}
 			continue
 		}
 		session, err := p.Open(ctx, pin)
@@ -534,6 +556,9 @@ func (s *Server) open(ctx context.Context, pin string) (token.Session, token.Pro
 	switch {
 	case firstErr != nil:
 		return nil, nil, firstErr
+	case problem != nil && !available:
+		// No provider works, and one says how to fix it.
+		return nil, nil, problem
 	case !readers:
 		return nil, nil, token.Errorf(token.CodeNoReader, "no provider sees a reader")
 	case !available:

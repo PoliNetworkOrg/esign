@@ -27,16 +27,22 @@ type Options struct {
 	Stderr io.Writer
 	// Prepare, when set, runs before each start of the child, e.g. to create the directory its HOME names.
 	Prepare func() error
+	// RecheckEvery is how often a child that reported a Status.Problem is replaced while statuses are asked, so that a
+	// fix made outside the agent, such as a permission granted in System Settings, reaches a new process; 10 seconds
+	// when zero. Open always starts a new child after a problem.
+	RecheckEvery time.Duration
 }
 
 // Provider is a token.Provider served by a child process. The child starts on first use and is restarted on the next
-// call after it exits. A child that dies or is cancelled during an operation fails that operation with
+// call after it exits, or after it reported a problem (see Options.RecheckEvery). A child that dies or is cancelled during an operation fails that operation with
 // token.CodeDevice: the operation is never repeated, so a PIN reaches the card at most once.
 type Provider struct {
 	opts Options
 
 	mu   sync.Mutex
 	proc *process
+	// problemAt is when the running child first reported a problem the user may fix outside the agent; zero when none.
+	problemAt time.Time
 }
 
 type process struct {
@@ -65,6 +71,9 @@ func (pr *process) kill() {
 func New(opts Options) *Provider {
 	if opts.Stderr == nil {
 		opts.Stderr = os.Stderr
+	}
+	if opts.RecheckEvery <= 0 {
+		opts.RecheckEvery = 10 * time.Second
 	}
 	return &Provider{opts: opts}
 }
@@ -153,6 +162,9 @@ func (p *Provider) Status(ctx context.Context) token.Status {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	st := token.Status{Provider: p.opts.Name}
+	if !p.problemAt.IsZero() && time.Since(p.problemAt) >= p.opts.RecheckEvery {
+		p.stop()
+	}
 	pr, err := p.start()
 	if err != nil {
 		st.Detail = fmt.Sprintf("cannot start the worker: %v", err)
@@ -172,6 +184,12 @@ func (p *Provider) Status(ctx context.Context) token.Status {
 	}
 	st = *res.Status
 	st.Provider = p.opts.Name
+	switch {
+	case st.Problem == "":
+		p.problemAt = time.Time{}
+	case p.problemAt.IsZero():
+		p.problemAt = time.Now()
+	}
 	if p.opts.Note != "" {
 		st.Detail += " (" + p.opts.Note + ")"
 	}
@@ -181,6 +199,9 @@ func (p *Provider) Status(ctx context.Context) token.Status {
 func (p *Provider) Open(ctx context.Context, pin string) (token.Session, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if !p.problemAt.IsZero() {
+		p.stop()
+	}
 	pr, err := p.start()
 	if err != nil {
 		return nil, token.Errorf(token.CodeMiddlewareMissing, "cannot start the worker: %v", err)
@@ -191,6 +212,9 @@ func (p *Provider) Open(ctx context.Context, pin string) (token.Session, error) 
 		return nil, token.AfterPIN(err)
 	}
 	if res.Error != nil {
+		if res.Error.Code == token.CodeAccessDenied {
+			p.problemAt = time.Now()
+		}
 		return nil, res.Error.err()
 	}
 	s := &session{p: p, proc: pr}
@@ -215,6 +239,12 @@ func (p *Provider) Open(ctx context.Context, pin string) (token.Session, error) 
 func (p *Provider) Close() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.stop()
+}
+
+// stop ends the child, if any, and forgets its problem. Callers hold p.mu.
+func (p *Provider) stop() {
+	p.problemAt = time.Time{}
 	if p.proc == nil {
 		return
 	}

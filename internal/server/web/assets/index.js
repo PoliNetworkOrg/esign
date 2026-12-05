@@ -33,6 +33,16 @@ function render(status) {
   setText($("software-detail"), software.detail || "")
   $("software-detail").hidden = !software.detail
   setHeading(ready ? "Ready to sign" : "PoliNetwork eSign is running", ready)
+  renderAccess(accessDenied(status), software.ok)
+}
+
+/** Explains software that macOS blocks, and offers to open System Settings; hidden when nothing is blocked. */
+function renderAccess(name, otherSigns) {
+  $("access").hidden = !name
+  if (!name) return
+  let text = `${name} cannot be used: macOS does not let PoliNetwork eSign read the card pairing saved by ${name}. Turn on PoliNetwork eSign in System Settings > Privacy & Security > Full Disk Access.`
+  if (otherSigns) text += " Until then, signing uses the software below."
+  setText($("access-text"), text)
 }
 
 /** Shows heading and text in place of the status rows. */
@@ -41,6 +51,7 @@ function renderProblem(heading, text) {
   setRow("card", undefined)
   setRow("software", undefined)
   $("software-detail").hidden = true
+  $("access").hidden = true
   setHeading(heading, false)
 }
 
@@ -64,5 +75,7 @@ document.addEventListener("visibilitychange", () => {
   clearTimeout(timer)
   if (document.visibilityState === "visible" && !inFlight) poll()
 })
+
+privacyButton($("access-open"), $("access-error"))
 
 if (document.visibilityState === "visible") poll()

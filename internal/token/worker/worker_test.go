@@ -45,6 +45,9 @@ type helper struct {
 }
 
 func (h *helper) Status(ctx context.Context) token.Status {
+	if h.mode == "denied" {
+		return token.Status{Provider: "soft", Problem: token.CodeAccessDenied, Detail: "denied"}
+	}
 	if h.mode == "noisy" {
 		// Like the CIE middleware's printf: straight to file descriptor 1.
 		os.NewFile(1, "fd1").WriteString("Card Dir: /somewhere\n")
@@ -55,6 +58,9 @@ func (h *helper) Status(ctx context.Context) token.Status {
 func (h *helper) Open(ctx context.Context, pin string) (token.Session, error) {
 	if h.mode == "crash" {
 		os.Exit(3)
+	}
+	if h.mode == "denied" {
+		return nil, token.Errorf(token.CodeAccessDenied, "denied")
 	}
 	s, err := h.Provider.Open(ctx, pin)
 	if err != nil || h.mode != "slow" {
@@ -270,4 +276,32 @@ func asError(err error, target **token.Error) bool {
 		*target = e
 	}
 	return ok
+}
+
+// A child that reports a problem the user fixes outside the agent is replaced, so that the fix reaches a new process:
+// by Status at most every RecheckEvery, by Open always.
+func TestProblemRestartsWorker(t *testing.T) {
+	p := newHelper(t, "denied")
+	p.opts.RecheckEvery = time.Hour
+	if st := p.Status(t.Context()); st.Problem != token.CodeAccessDenied || st.Available {
+		t.Fatalf("status: %+v", st)
+	}
+	first := p.proc
+	p.Status(t.Context())
+	if p.proc != first {
+		t.Fatal("worker replaced before RecheckEvery")
+	}
+	p.opts.RecheckEvery = time.Nanosecond
+	p.Status(t.Context())
+	if p.proc == first || !first.exited() {
+		t.Fatal("worker not replaced after RecheckEvery")
+	}
+	second := p.proc
+	p.opts.RecheckEvery = time.Hour
+	if _, err := p.Open(t.Context(), soft.DefaultPIN); token.CodeOf(err) != token.CodeAccessDenied || token.PINSent(err) {
+		t.Fatalf("open: %v", err)
+	}
+	if p.proc == second {
+		t.Fatal("open did not start a new worker after a problem")
+	}
 }

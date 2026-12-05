@@ -29,8 +29,10 @@
         <p id="fatal-setup-row" class="muted" hidden>
           <a id="fatal-setup" target="_blank" rel="noreferrer">Open the setup guide</a>
         </p>
+        <p id="fatal-privacy-error" class="hint bad" role="alert" hidden></p>
         <div class="actions">
           <button type="button" class="secondary" data-close>Close</button>
+          <button type="button" id="fatal-privacy" hidden>Open Privacy settings</button>
           <a id="fatal-download" class="button" href="{{.Download.URL}}" data-update="{{.Download.Update}}" hidden
             {{- if .Download.Page}} target="_blank" rel="noreferrer"{{end}}>{{.Download.Label}}</a>
         </div>

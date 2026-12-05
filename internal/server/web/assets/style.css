@@ -487,6 +487,26 @@ input[aria-invalid="true"] {
   border-color: var(--danger-fg);
 }
 
+/* Software that macOS blocks, on the home page: what to turn on, and a button that opens System Settings there. */
+.access {
+  margin: 0 0 18px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--warning-bg);
+  color: var(--warning-fg);
+  font-size: 14px;
+}
+
+.access p {
+  margin: 0 0 10px;
+  text-wrap: pretty;
+}
+
+.access button.secondary {
+  border-color: currentColor;
+  color: inherit;
+}
+
 /* Before the last PIN attempt, above the field, so it is read before typing. */
 .warning {
   display: grid;
