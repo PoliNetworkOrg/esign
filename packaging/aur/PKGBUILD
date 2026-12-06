@@ -9,7 +9,7 @@ pkgdesc="Signs PDFs with the Italian electronic identity card (CIE) for the Poli
 arch=('x86_64' 'aarch64')
 url="https://github.com/PoliNetworkOrg/esign"
 license=('MIT')
-depends=('glibc' 'pcsclite' 'ccid')
+depends=('glibc' 'pcsclite' 'ccid' 'vulkan-icd-loader' 'libxkbcommon' 'libxkbcommon-x11' 'fontconfig' 'wayland' 'libx11')
 provides=("$_pkgname")
 conflicts=("$_pkgname")
 install="$_pkgname.install"
@@ -20,6 +20,9 @@ sha256sums_aarch64=('SKIP')
 
 package() {
 	install -Dm755 "usr/bin/$_pkgname" "$pkgdir/usr/bin/$_pkgname"
+	install -Dm755 "usr/bin/$_pkgname-gui" "$pkgdir/usr/bin/$_pkgname-gui"
+	install -Dm644 "usr/share/applications/org.polinetwork.esign.desktop" "$pkgdir/usr/share/applications/org.polinetwork.esign.desktop"
+	install -Dm644 "usr/share/icons/hicolor/256x256/apps/$_pkgname.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/$_pkgname.png"
 	install -Dm644 "usr/lib/systemd/user/$_pkgname.service" "$pkgdir/usr/lib/systemd/user/$_pkgname.service"
 	install -Dm644 "usr/share/applications/$_pkgname.desktop" "$pkgdir/usr/share/applications/$_pkgname.desktop"
 	install -Dm644 "usr/share/doc/$_pkgname/README.md" "$pkgdir/usr/share/doc/$_pkgname/README.md"

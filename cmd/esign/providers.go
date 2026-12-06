@@ -41,13 +41,15 @@ type providerSpec struct {
 // p11Options are the PKCS#11 settings of a provider, shared by the agent and its workers. Both CIE modules need a
 // one-time pairing with the full PIN: Open does it through the module's pairing export, in whichever process loads
 // the module.
-func p11Options(name, path string) p11.Options {
+// listFDA lists the app in Full Disk Access when the pairing cache is blocked: only when the middleware is the
+// preferred provider, since the built-in provider needs no permission.
+func p11Options(name, path string, listFDA bool) p11.Options {
 	switch name {
 	case "cie-mw":
 		// The middleware caches the PIN's first four digits when the card is paired, and takes the last four.
 		opts := p11.Options{Name: name, Path: path, PIN: p11.LastFour, PINLength: 8, Pair: p11.OfficialPairing()}
 		if runtime.GOOS == "darwin" && isSoftwareCIE(path) {
-			opts.Check = func() error { return checkPairingCache(os.Getenv("HOME")) }
+			opts.Check = func() error { return checkPairingCache(os.Getenv("HOME"), listFDA) }
 		}
 		return opts
 	case "opencie":
@@ -109,10 +111,12 @@ func pairingCache(home string) string {
 // middleware still sees the cache file and calls the card paired, but cannot read it: C_OpenSession fails with
 // CKR_GENERAL_ERROR, which would read as a card error. macOS asks the user once, and when the agent runs at login it
 // may deny without asking. Any other outcome, a missing cache included, is left to the middleware.
-func checkPairingCache(home string) error {
+func checkPairingCache(home string, listFDA bool) error {
 	dir := pairingCache(home)
 	if _, err := os.ReadDir(dir); errors.Is(err, fs.ErrPermission) {
-		listForFullDiskAccess.Do(touchFullDiskAccess)
+		if listFDA {
+			listForFullDiskAccess.Do(touchFullDiskAccess)
+		}
 		return token.Errorf(token.CodeAccessDenied, "macOS does not let PoliNetwork eSign read %s", dir)
 	}
 	return nil
@@ -174,11 +178,12 @@ func (u unavailable) Open(context.Context, string) (token.Session, error) {
 // pkcs11Spec resolves a PKCS#11 provider and decides whether it runs in-process or in a worker.
 func pkcs11Spec(cfg config.Config, dir, name, override string, candidates []string) providerSpec {
 	spec := providerSpec{Name: name, Candidates: candidates, Module: override}
+	listFDA := name == "cie-mw" && prefersMiddleware(cfg.Providers)
 	if spec.Module == "" {
 		spec.Module = firstExisting(candidates)
 	}
 	if spec.Module == "" {
-		spec.Provider = p11.New(p11Options(name, ""))
+		spec.Provider = p11.New(p11Options(name, "", false))
 		return spec
 	}
 	exe, err := os.Executable()
@@ -226,7 +231,7 @@ func pkcs11Spec(cfg config.Config, dir, name, override string, candidates []stri
 	case spec.Plan.Worker:
 		spec.Provider = worker.New(worker.Options{
 			Name:    name,
-			Command: worker.Command(spec.Plan, exe, "worker", "--provider", name, "--module", spec.Module),
+			Command: worker.Command(spec.Plan, exe, workerArgs(name, spec.Module, listFDA)...),
 			Env:     env,
 			Note:    spec.Plan.String(),
 			Prepare: func() error {
@@ -238,9 +243,30 @@ func pkcs11Spec(cfg config.Config, dir, name, override string, candidates []stri
 			},
 		})
 	default:
-		spec.Provider = p11.New(p11Options(name, spec.Module))
+		spec.Provider = p11.New(p11Options(name, spec.Module, listFDA))
 	}
 	return spec
+}
+
+func workerArgs(name, module string, listFDA bool) []string {
+	args := []string{"worker", "--provider", name, "--module", module}
+	if listFDA {
+		args = append(args, "--list-full-disk-access")
+	}
+	return args
+}
+
+// prefersMiddleware reports whether the official middleware comes before the built-in provider.
+func prefersMiddleware(providers []string) bool {
+	for _, p := range providers {
+		switch p {
+		case "cie-mw":
+			return true
+		case "cie":
+			return false
+		}
+	}
+	return false
 }
 
 func buildProviders(cfg config.Config, dir string, useSoft bool) ([]providerSpec, error) {
@@ -291,6 +317,7 @@ func runWorker(args []string) error {
 	name := fs.String("provider", "", "provider: cie-mw, opencie or soft")
 	module := fs.String("module", "", "PKCS#11 module")
 	softDir := fs.String("soft-dir", "", "software token directory (in memory when empty)")
+	listFDA := fs.Bool("list-full-disk-access", false, "list the app in Full Disk Access when the pairing cache is blocked")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -300,7 +327,7 @@ func runWorker(args []string) error {
 			if *module == "" {
 				return nil, fmt.Errorf("--module is required")
 			}
-			return p11.New(p11Options(*name, *module)), nil
+			return p11.New(p11Options(*name, *module, *listFDA)), nil
 		case "soft":
 			if *softDir == "" {
 				return soft.New(soft.DefaultPIN)

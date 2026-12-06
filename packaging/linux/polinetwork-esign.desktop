@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=PoliNetwork eSign
-Comment=Starts the agent that signs PDFs with your CIE for the PoliNetwork dashboard
+Comment=Starts PoliNetwork eSign, which signs PDFs with your CIE for the PoliNetwork dashboard
 Exec="/usr/bin/polinetwork-esign" open-url %u
 Terminal=false
 NoDisplay=true

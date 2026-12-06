@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"net/http/httptest"
@@ -23,8 +24,10 @@ import (
 	"time"
 
 	"github.com/PoliNetworkOrg/esign/internal/backend"
+	"github.com/PoliNetworkOrg/esign/internal/config"
 	"github.com/PoliNetworkOrg/esign/internal/token"
 	"github.com/PoliNetworkOrg/esign/internal/token/soft"
+	"github.com/PoliNetworkOrg/esign/internal/update"
 )
 
 const (
@@ -278,12 +281,12 @@ func TestDownload(t *testing.T) {
 		"darwin": {
 			URL:    "https://github.com/PoliNetworkOrg/esign/releases/latest/download/PoliNetwork-eSign-macos.dmg",
 			Label:  "Download for macOS",
-			Update: "Download the new one, open it and open PoliNetwork eSign inside: it replaces this one.",
+			Update: "Download the new one, open it and drag PoliNetwork eSign to Applications: it replaces this one and updates itself from then on.",
 		},
 		"windows": {
-			URL:    "https://github.com/PoliNetworkOrg/esign/releases/latest/download/PoliNetwork-eSign-windows-amd64.zip",
+			URL:    "https://github.com/PoliNetworkOrg/esign/releases/latest/download/PoliNetwork-eSign-Setup.exe",
 			Label:  "Download for Windows",
-			Update: "Download the new one, extract it and open esign.exe: it replaces this one.",
+			Update: "Download the installer and run it: it replaces this one and updates itself from then on.",
 		},
 		"linux": {
 			URL:    "https://github.com/PoliNetworkOrg/esign/releases/latest",
@@ -950,5 +953,125 @@ func TestPrivacySettings(t *testing.T) {
 	rec = do(t, s, req{method: "POST", path: "/api/privacy-settings", origin: dashboard, site: "cross-site", body: map[string]any{}})
 	if rec.Code != http.StatusForbidden || opened != 1 {
 		t.Fatalf("cross-site: %d, opened %d times", rec.Code, opened)
+	}
+}
+
+// fakeApp records what the app's requests ask for.
+type fakeApp struct {
+	mu       sync.Mutex
+	saved    []config.Settings
+	actions  []string
+	settings AppSettings
+	saveErr  error
+}
+
+func (f *fakeApp) hooks() AppHooks {
+	return AppHooks{
+		Settings: func() AppSettings { f.mu.Lock(); defer f.mu.Unlock(); return f.settings },
+		SaveSettings: func(_ context.Context, s config.Settings) error {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			f.saved = append(f.saved, s)
+			return f.saveErr
+		},
+		Update:        func() update.State { return update.State{Current: "v1.0.0", Status: update.StatusCurrent} },
+		Middleware:    func() string { return "/opt/cie/libcie-pkcs11.so" },
+		CheckUpdate:   func() { f.mu.Lock(); f.actions = append(f.actions, "check"); f.mu.Unlock() },
+		InstallUpdate: func() { f.mu.Lock(); f.actions = append(f.actions, "install"); f.mu.Unlock() },
+	}
+}
+
+func appServer(t *testing.T, f *fakeApp, providers ...token.Provider) *Server {
+	t.Helper()
+	return New(Options{Port: 47321, AllowedOrigins: []string{dashboard}, Providers: providers, Version: "v1.0.0", App: f.hooks()})
+}
+
+func TestAppState(t *testing.T) {
+	p, err := soft.New("12345678")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeApp{settings: AppSettings{Strategy: config.StrategyBuiltin, AutoUpdate: true}}
+	s := appServer(t, f, &noCard{}, p)
+	rec := do(t, s, req{method: "GET", path: "/api/app"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var res struct {
+		Version    string
+		Providers  []token.Status
+		Signing    string
+		Card       string
+		Settings   AppSettings
+		Update     update.State
+		Middleware string
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if res.Signing != "none" || res.Settings.Strategy != "builtin" || !res.Settings.AutoUpdate || res.Update.Status != update.StatusCurrent || res.Middleware == "" {
+		t.Fatalf("%+v", res)
+	}
+	// Without a page's header, a web page cannot read it.
+	if rec := do(t, s, req{method: "GET", path: "/api/app", noHeader: true}); rec.Code == http.StatusOK {
+		t.Fatal("answered without the API header")
+	}
+}
+
+func TestAppSettings(t *testing.T) {
+	f := &fakeApp{}
+	s := appServer(t, f)
+	mw := config.StrategyMiddleware
+	rec := do(t, s, req{method: "POST", path: "/api/settings", origin: "http://" + host, body: config.Settings{Strategy: &mw}})
+	if rec.Code != http.StatusOK || len(f.saved) != 1 || *f.saved[0].Strategy != mw {
+		t.Fatalf("%d %s %+v", rec.Code, rec.Body, f.saved)
+	}
+	// A dashboard cannot change the settings.
+	if rec := do(t, s, req{method: "POST", path: "/api/settings", origin: dashboard, body: config.Settings{Strategy: &mw}}); rec.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin: %d", rec.Code)
+	}
+	f.saveErr = errors.New("disk full")
+	if rec := do(t, s, req{method: "POST", path: "/api/settings", origin: "http://" + host, body: config.Settings{Strategy: &mw}}); rec.Code != http.StatusConflict {
+		t.Fatalf("failed save: %d", rec.Code)
+	}
+}
+
+func TestAppUpdateActions(t *testing.T) {
+	f := &fakeApp{}
+	s := appServer(t, f)
+	for _, a := range []string{"check", "install"} {
+		if rec := do(t, s, req{method: "POST", path: "/api/update", origin: "http://" + host, body: map[string]string{"action": a}}); rec.Code != http.StatusAccepted {
+			t.Fatalf("%s: %d %s", a, rec.Code, rec.Body)
+		}
+	}
+	if rec := do(t, s, req{method: "POST", path: "/api/update", origin: "http://" + host, body: map[string]string{"action": "downgrade"}}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("unknown action: %d", rec.Code)
+	}
+	if fmt.Sprint(f.actions) != "[check install]" {
+		t.Fatalf("actions %v", f.actions)
+	}
+}
+
+func TestSetProvidersAndRunIdle(t *testing.T) {
+	p, err := soft.New("12345678")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := appServer(t, &fakeApp{}, &noCard{})
+	old, err := s.SetProviders(context.Background(), []token.Provider{p})
+	if err != nil || len(old) != 1 || len(s.providers()) != 1 || s.providers()[0] != token.Provider(p) {
+		t.Fatalf("SetProviders: %v %v", old, err)
+	}
+	ran, err := s.RunIdle(func() error { return nil })
+	if !ran || err != nil {
+		t.Fatalf("RunIdle on an idle server: %v %v", ran, err)
+	}
+	if !s.card.TryLock() {
+		t.Fatal("card busy")
+	}
+	ran, _ = s.RunIdle(func() error { t.Error("ran during a signature"); return nil })
+	s.card.Unlock()
+	if ran {
+		t.Fatal("RunIdle ran while the card was in use")
 	}
 }

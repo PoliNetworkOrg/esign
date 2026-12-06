@@ -11,16 +11,24 @@ import (
 
 // macOS bundle identity.
 const (
-	AppName    = "PoliNetwork eSign.app"
-	BundleID   = "org.polinetwork.esign"
+	AppName  = "PoliNetwork eSign.app"
+	BundleID = "org.polinetwork.esign"
+	// BundleExec is the service, which also handles polinetwork-esign:// links and the command line.
 	BundleExec = "esign"
+	// GUIExec is the app's window, the bundle's main executable when the bundle has one.
+	GUIExec = "PoliNetwork eSign"
 )
 
-// InfoPlist is the app bundle's Info.plist: a background app (LSUIElement, no Dock icon) that handles
-// polinetwork-esign:// links. The universal binary runs natively; its x86_64 half serves the Intel-only CIE middleware
-// through Rosetta.
-func InfoPlist(version string) string {
+// InfoPlist is the app bundle's Info.plist. With gui, opening the app opens its window (GUIExec), which shows in the
+// Dock; without, the app is a background app (LSUIElement) whose service executable opens the status page. Either
+// handles polinetwork-esign:// links. The universal service binary runs natively; its x86_64 half serves the
+// Intel-only CIE middleware through Rosetta.
+func InfoPlist(version string, gui bool) string {
 	v := bundleVersion(version)
+	exec, background := BundleExec, "\n\t<key>LSUIElement</key><true/>"
+	if gui {
+		exec, background = GUIExec, ""
+	}
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -44,17 +52,17 @@ func InfoPlist(version string) string {
 		</dict>
 	</array>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
-	<key>LSMinimumSystemVersion</key><string>11.0</string>
-	<key>LSUIElement</key><true/>
+	<key>LSMinimumSystemVersion</key><string>11.0</string>%s
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSHumanReadableCopyright</key><string>PoliNetwork APS</string>
 </dict>
 </plist>
-`, BundleExec, BundleID, v, v, BundleID, launch.Scheme)
+`, exec, BundleID, v, v, BundleID, launch.Scheme, background)
 }
 
-// MakeBundle creates the app bundle app around the executable exe. An existing bundle there is replaced.
-func MakeBundle(exe, app, version string) error {
+// MakeBundle creates the app bundle app around the service executable exe and, unless it is "", the window gui. An
+// existing bundle there is replaced.
+func MakeBundle(exe, gui, app, version string) error {
 	if !strings.HasSuffix(app, ".app") {
 		return fmt.Errorf("%s: an app bundle name ends in .app", app)
 	}
@@ -65,11 +73,16 @@ func MakeBundle(exe, app, version string) error {
 	if err := os.MkdirAll(filepath.Join(contents, "Resources"), 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(contents, "Info.plist"), []byte(InfoPlist(version)), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(contents, "Info.plist"), []byte(InfoPlist(version, gui != "")), 0o644); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(contents, "PkgInfo"), []byte("APPL????"), 0o644); err != nil {
 		return err
+	}
+	if gui != "" {
+		if err := copyFile(gui, filepath.Join(contents, "MacOS", GUIExec), 0o755); err != nil {
+			return err
+		}
 	}
 	return copyFile(exe, filepath.Join(contents, "MacOS", BundleExec), 0o755)
 }

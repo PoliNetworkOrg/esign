@@ -215,3 +215,9 @@ func Uninstall(self string) ([]string, error) {
 func Describe() []string {
 	return []string{autostart.Describe(), "link handler " + filepath.Join(dataHome(), "applications", desktopName)}
 }
+
+// Setup is Install: a package already put the app in its place, and Install keeps it there.
+func Setup(exe, version string) (Result, error) { return Install(exe, version) }
+
+// guiName is the window's executable, next to the service's.
+const guiName = "polinetwork-esign-gui"

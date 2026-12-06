@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=PoliNetwork eSign
+GenericName=CIE signing
+Comment=Card reader, signing method and updates for signing PDFs with your CIE
+Exec=/usr/bin/polinetwork-esign-gui
+Icon=polinetwork-esign
+Terminal=false
+Categories=Utility;Security;
+Keywords=CIE;sign;firma;PDF;PoliNetwork;
+StartupWMClass=org.polinetwork.esign
