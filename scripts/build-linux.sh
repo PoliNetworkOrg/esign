@@ -27,11 +27,8 @@ if command -v nfpm >/dev/null; then
 	arch_version="${pkg_version//\~/_}"
 	case "$arch" in amd64) march=x86_64 ;; arm64) march=aarch64 ;; *) march="$arch" ;; esac
 	rm -rf dist/pkg && mkdir -p dist/pkg && cp "$work/polinetwork-esign" "$work/polinetwork-esign-gui" dist/pkg/
-	if command -v convert >/dev/null; then
-		convert internal/server/web/assets/logo.png -resize 256x256 dist/pkg/polinetwork-esign.png
-	else
-		cp internal/server/web/assets/logo.png dist/pkg/polinetwork-esign.png
-	fi
+	# 256 × 256, as nfpm.yaml installs it (packaging/branding/build-icons.sh).
+	cp internal/server/web/assets/logo.png dist/pkg/polinetwork-esign.png
 	config=dist/pkg/nfpm.yaml
 	cp packaging/linux/nfpm.yaml "$config"
 	if [ -f packaging/linux/repository-key.asc ]; then

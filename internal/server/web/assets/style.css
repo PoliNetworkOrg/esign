@@ -71,10 +71,6 @@ body {
   font-size: 14px;
 }
 
-.bar img {
-  border-radius: 50%;
-}
-
 main {
   display: flex;
   flex: 1;

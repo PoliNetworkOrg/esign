@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- The .dmg window's background: render.swift turns it into background.png and background@2x.png. Finder draws the
+     icons on top of it, centred at the positions in build.py: the app at (165, 205), Applications at (495, 205),
+     128 points wide, each with its name underneath. Keep the two in step. -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #f7f9fc;
+    --fg: #121b25;
+    --fg-muted: #58626c;
+    --accent: #1156ae;
+    --line: rgb(18 27 37 / 0.08);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 660px; height: 400px; overflow: hidden; }
+  body {
+    position: relative;
+    background:
+      radial-gradient(520px 260px at 50% -40px, rgb(17 86 174 / 0.10), transparent 70%),
+      var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  header {
+    position: absolute; top: 34px; left: 0; right: 0;
+    text-align: center;
+  }
+  h1 {
+    font-family: -apple-system, "SF Pro Display", system-ui, sans-serif;
+    font-size: 22px; line-height: 28px; font-weight: 650; letter-spacing: -0.015em;
+  }
+  h1 em { font-style: normal; color: var(--accent); }
+  header p {
+    margin-top: 5px;
+    font-size: 13px; line-height: 18px; color: var(--fg-muted);
+  }
+  /* Behind the app: a plain card, where the drag starts. */
+  .source {
+    position: absolute; left: 79px; top: 121px; width: 172px; height: 180px;
+    border-radius: 26px;
+    background: rgb(255 255 255 / 0.75);
+    box-shadow: 0 0 0 1px rgb(18 27 37 / 0.06), 0 1px 2px rgb(18 27 37 / 0.04), 0 8px 24px rgb(18 27 37 / 0.06);
+  }
+  /* Behind Applications: a dashed drop zone, where it ends. */
+  .target {
+    position: absolute; left: 409px; top: 121px; width: 172px; height: 180px;
+    border-radius: 26px;
+    background: rgb(17 86 174 / 0.05);
+    border: 1.5px dashed rgb(17 86 174 / 0.45);
+  }
+  svg.arrow { position: absolute; left: 0; top: 0; }
+  footer {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 62px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 28px;
+    border-top: 1px solid var(--line);
+    background: rgb(255 255 255 / 0.55);
+  }
+  .brand { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; letter-spacing: -0.005em; }
+  .brand img { width: 24px; height: 24px; display: block; }
+  .next { text-align: right; font-size: 11.5px; line-height: 16px; color: var(--fg-muted); }
+  .next b { color: var(--fg); font-weight: 600; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Trascina <em>PoliNetwork eSign</em> in Applicazioni</h1>
+    <p>Drag PoliNetwork eSign to the Applications folder</p>
+  </header>
+
+  <div class="source"></div>
+  <div class="target"></div>
+
+  <!-- A dotted edge between two nodes, as in the logo, that ends in an arrowhead. -->
+  <svg class="arrow" width="660" height="400" viewBox="0 0 660 400" fill="none">
+    <circle cx="272" cy="206" r="5" fill="#1156ae"/>
+    <path d="M286 199 Q330 168 380 194" stroke="#1156ae" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0.1 9"/>
+    <path d="M384 186.5 L390 199 L376.5 202" stroke="#1156ae" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+
+  <footer>
+    <div class="brand"><img src="esign-icon.svg" alt="">PoliNetwork eSign</div>
+    <div class="next">
+      <div>Poi aprila da <b>Applicazioni</b> o dal <b>Launchpad</b></div>
+      <div>Then open it from Applications or Launchpad</div>
+    </div>
+  </footer>
+</body>
+</html>
