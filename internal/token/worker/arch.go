@@ -117,6 +117,13 @@ func (p Plan) String() string {
 	}
 }
 
+// Rosetta reports whether an agent running on goos/goarch runs the plan's child through Rosetta: an x86_64 child on
+// Apple Silicon. macOS 28 removes Rosetta, and macOS 27 already warns that an app launching a translated process
+// "will not open in macOS 28".
+func (p Plan) Rosetta(goos, goarch string) bool {
+	return p.Worker && goos == "darwin" && goarch == "arm64" && p.Arch == "amd64"
+}
+
 // Choose decides how an agent running on goos/goarch, whose executable contains selfArchs, loads a module containing
 // moduleArchs. isolate asks for a child process even when the module could be loaded in-process. A module of another
 // architecture needs a child of that architecture, which only macOS can run (through Rosetta, from a universal agent).

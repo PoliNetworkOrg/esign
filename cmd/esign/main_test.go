@@ -318,18 +318,22 @@ func TestWorkerPairsCIE(t *testing.T) {
 	t.Logf("paired in the worker (%v), signed as %s, verified", caches(), s.Certificate().Subject.CommonName)
 }
 
-func TestPrefersMiddleware(t *testing.T) {
+func TestBeforeBuiltin(t *testing.T) {
 	for _, c := range []struct {
 		providers []string
+		name      string
 		want      bool
 	}{
-		{config.ProviderOrder(config.StrategyBuiltin), false},
-		{config.ProviderOrder(config.StrategyMiddleware), true},
-		{[]string{"opencie", "cie-mw"}, true},
-		{[]string{"soft"}, false},
+		{config.ProviderOrder(config.StrategyBuiltin), "cie-mw", false},
+		{config.ProviderOrder(config.StrategyBuiltin), "opencie", false},
+		{config.ProviderOrder(config.StrategyMiddleware), "cie-mw", true},
+		{config.ProviderOrder(config.StrategyMiddleware), "opencie", true},
+		{[]string{"opencie", "cie-mw"}, "cie-mw", true},
+		{[]string{"opencie", "cie", "cie-mw"}, "cie-mw", false},
+		{[]string{"soft"}, "cie-mw", false},
 	} {
-		if got := prefersMiddleware(c.providers); got != c.want {
-			t.Errorf("prefersMiddleware(%v) = %v", c.providers, got)
+		if got := beforeBuiltin(c.providers, c.name); got != c.want {
+			t.Errorf("beforeBuiltin(%v, %s) = %v", c.providers, c.name, got)
 		}
 	}
 }

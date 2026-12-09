@@ -65,15 +65,15 @@ func (s *service) hooks() server.AppHooks {
 	}
 }
 
-func (s *service) middleware() string {
+func (s *service) middleware() (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, spec := range s.specs {
 		if spec.Name == "cie-mw" {
-			return spec.Module
+			return spec.Module, spec.Rosetta
 		}
 	}
-	return firstExisting(cieModules())
+	return firstExisting(cieModules()), false
 }
 
 // saveSettings writes the settings and applies them: a new strategy replaces the providers once no signature runs.

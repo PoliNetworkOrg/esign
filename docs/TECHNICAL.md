@@ -129,6 +129,11 @@ CIE ID first. The middleware reads the pairing from CIE ID's own folder, which m
 **Full Disk Access**: the app says so, and **Open Privacy Settings** opens **System Settings > Privacy & Security > Full
 Disk Access**, where PoliNetwork eSign has listed itself; turn it on. The default `builtin` strategy needs none of this.
 
+macOS 28 removes Rosetta, and macOS 27 already warns ("App Update Required") that an app launching a process under
+Rosetta will not open there. So on Apple Silicon the Intel-only middleware runs only when it comes before the built-in
+provider (the `middleware` strategy, or a `providers` list that puts it first): the `builtin` strategy does not fall
+back to it, and the app shows it as **Installed, not used**.
+
 ### Windows
 
 1. Download
@@ -248,6 +253,8 @@ Common reports:
   path in the configuration file (`pkcs11Module`; `openCieModule` for OpenCIE).
 - **loading: impossible … x86_64 only** — an Apple Silicon Mac running a build without Intel code; install the release
   app, which contains both.
+- **loading: impossible: x86_64 only: on Apple Silicon it needs Rosetta…** — expected with the `builtin` strategy: the
+  Intel-only middleware is not used as a fallback (see [macOS](#macos-apple-silicon-and-intel)).
 - **readers: none** — the reader is not connected, or (Linux) `pcscd` is not running.
 - **card: false** — put the CIE flat on the reader and keep it still.
 - **paired cards: none** (macOS) — open CIE ID and pair the card with its 8-digit PIN.

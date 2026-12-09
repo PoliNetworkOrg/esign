@@ -33,6 +33,8 @@ type providerSpec struct {
 	// Plan says whether the module runs in a worker; PlanErr why it cannot be loaded at all.
 	Plan    worker.Plan
 	PlanErr error
+	// Rosetta is set when the module needs Rosetta on this Mac (see worker.Plan.Rosetta), whether or not it is loaded.
+	Rosetta bool
 	// Home is the HOME given to the worker, when it differs from the agent's.
 	Home     string
 	Provider token.Provider
@@ -178,7 +180,8 @@ func (u unavailable) Open(context.Context, string) (token.Session, error) {
 // pkcs11Spec resolves a PKCS#11 provider and decides whether it runs in-process or in a worker.
 func pkcs11Spec(cfg config.Config, dir, name, override string, candidates []string) providerSpec {
 	spec := providerSpec{Name: name, Candidates: candidates, Module: override}
-	listFDA := name == "cie-mw" && prefersMiddleware(cfg.Providers)
+	first := beforeBuiltin(cfg.Providers, name)
+	listFDA := name == "cie-mw" && first
 	if spec.Module == "" {
 		spec.Module = firstExisting(candidates)
 	}
@@ -222,6 +225,14 @@ func pkcs11Spec(cfg config.Config, dir, name, override string, candidates []stri
 			spec.Plan, spec.Home = worker.Plan{}, ""
 		}
 	}
+	if spec.PlanErr == nil && spec.Plan.Rosetta(runtime.GOOS, runtime.GOARCH) {
+		// Launching a process under Rosetta makes macOS warn that the app will not open in the next major release,
+		// which removes Rosetta. Only a user who chose this module over the built-in provider gets that.
+		spec.Rosetta = true
+		if !first {
+			spec.PlanErr = errRosettaFallback
+		}
+	}
 	if assumed {
 		spec.Archs = nil
 	}
@@ -256,11 +267,15 @@ func workerArgs(name, module string, listFDA bool) []string {
 	return args
 }
 
-// prefersMiddleware reports whether the official middleware comes before the built-in provider.
-func prefersMiddleware(providers []string) bool {
+// errRosettaFallback is why an x86_64-only module is not loaded on Apple Silicon when it is only a fallback.
+var errRosettaFallback = errors.New("x86_64 only: on Apple Silicon it needs Rosetta, which macOS 28 removes, so it is used only when it comes before the built-in method (CIE middleware first)")
+
+// beforeBuiltin reports whether the provider name comes before the built-in provider ("cie") in providers, or is
+// listed without it: the user chose it over the built-in provider.
+func beforeBuiltin(providers []string, name string) bool {
 	for _, p := range providers {
 		switch p {
-		case "cie-mw":
+		case name:
 			return true
 		case "cie":
 			return false

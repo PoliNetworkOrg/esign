@@ -15,6 +15,11 @@ const POLL: Duration = Duration::from_secs(3);
 /// While an update downloads or installs.
 const POLL_FAST: Duration = Duration::from_secs(1);
 
+/// CIE ID's middleware is for Intel Macs only: on Apple Silicon it runs through Rosetta, and launching a process under
+/// Rosetta makes macOS warn that the app will not open in macOS 28. The service loads it only when it comes first.
+const ROSETTA_NOT_USED: &str = "CIE ID's middleware is for Intel Macs only and would need Rosetta, which macOS 28 removes. The built-in method signs without it.";
+const ROSETTA_IN_USE: &str = "CIE ID's middleware is for Intel Macs only and runs through Rosetta, so macOS warns that PoliNetwork eSign will not open in macOS 28. Switch to the built-in method in Advanced to stop it.";
+
 #[derive(Clone, Copy)]
 struct Theme {
     bg: Rgba,
@@ -543,6 +548,14 @@ impl Main {
                 Some(detail.into()),
             ));
         }
+        if st.middleware_rosetta && !in_use {
+            return s.child(status(
+                t,
+                t.muted,
+                "Installed, not used",
+                Some(ROSETTA_NOT_USED.into()),
+            ));
+        }
         let (color, title, detail) = match mw {
             Some(p) if p.available => (t.ok, "Installed and working", String::new()),
             Some(p) if p.problem == "not_paired" => (t.warn, "Installed, card not paired", p.detail.clone()),
@@ -556,6 +569,14 @@ impl Main {
             title,
             Some(detail).filter(|d| !d.is_empty()),
         ))
+        .when(st.middleware_rosetta, |s| {
+            s.child(status(
+                t,
+                t.warn,
+                "Needs Rosetta",
+                Some(ROSETTA_IN_USE.into()),
+            ))
+        })
         .child(
             div()
                 .text_xs()
@@ -736,7 +757,11 @@ impl Main {
                     settings.strategy == "middleware",
                     true,
                     "CIE middleware first",
-                    "Uses the middleware installed with CIE ID, after pairing the card in CIE ID. On macOS it needs Full Disk Access.",
+                    if st.middleware_rosetta {
+                        "Uses the middleware installed with CIE ID, after pairing the card in CIE ID. On macOS it needs Full Disk Access. On this Mac it runs through Rosetta, which macOS 28 removes."
+                    } else {
+                        "Uses the middleware installed with CIE ID, after pairing the card in CIE ID. On macOS it needs Full Disk Access."
+                    },
                     enabled,
                 )
                 .when(enabled, |c| c.on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.set_strategy("middleware", cx)))),

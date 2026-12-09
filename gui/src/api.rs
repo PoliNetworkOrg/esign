@@ -99,6 +99,9 @@ pub struct AppState {
     /// The official CIE middleware module installed, "" when none (not loaded unless it is in use).
     #[serde(default)]
     pub middleware: String,
+    /// The middleware is for Intel Macs only and needs Rosetta here: it is loaded only when it comes first.
+    #[serde(default)]
+    pub middleware_rosetta: bool,
 }
 
 impl AppState {

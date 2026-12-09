@@ -975,7 +975,7 @@ func (f *fakeApp) hooks() AppHooks {
 			return f.saveErr
 		},
 		Update:        func() update.State { return update.State{Current: "v1.0.0", Status: update.StatusCurrent} },
-		Middleware:    func() string { return "/opt/cie/libcie-pkcs11.so" },
+		Middleware:    func() (string, bool) { return "/opt/cie/libcie-pkcs11.so", true },
 		CheckUpdate:   func() { f.mu.Lock(); f.actions = append(f.actions, "check"); f.mu.Unlock() },
 		InstallUpdate: func() { f.mu.Lock(); f.actions = append(f.actions, "install"); f.mu.Unlock() },
 	}
@@ -998,18 +998,19 @@ func TestAppState(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	var res struct {
-		Version    string
-		Providers  []token.Status
-		Signing    string
-		Card       string
-		Settings   AppSettings
-		Update     update.State
-		Middleware string
+		Version           string
+		Providers         []token.Status
+		Signing           string
+		Card              string
+		Settings          AppSettings
+		Update            update.State
+		Middleware        string
+		MiddlewareRosetta bool
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
 		t.Fatal(err)
 	}
-	if res.Signing != "none" || res.Settings.Strategy != "builtin" || !res.Settings.AutoUpdate || res.Update.Status != update.StatusCurrent || res.Middleware == "" {
+	if res.Signing != "none" || res.Settings.Strategy != "builtin" || !res.Settings.AutoUpdate || res.Update.Status != update.StatusCurrent || res.Middleware == "" || !res.MiddlewareRosetta {
 		t.Fatalf("%+v", res)
 	}
 	// Without a page's header, a web page cannot read it.
