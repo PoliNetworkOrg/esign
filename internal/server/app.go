@@ -23,7 +23,8 @@ type AppHooks struct {
 	Update func() update.State
 	// Middleware is the official CIE middleware module found on this computer, "" when none: the app shows it without
 	// loading it, which is costly (a helper process, under Rosetta on Apple Silicon) and may make macOS ask the user.
-	Middleware func() string
+	// rosetta is set when the module needs Rosetta on this Mac: it is then loaded only when the user prefers it.
+	Middleware func() (module string, rosetta bool)
 	// CheckUpdate looks for a new release now; InstallUpdate installs the one found. Both return at once.
 	CheckUpdate   func()
 	InstallUpdate func()
@@ -43,8 +44,9 @@ type appResponse struct {
 	Signing  string        `json:"signing"`
 	Settings *AppSettings  `json:"settings,omitempty"`
 	Update   *update.State `json:"update,omitempty"`
-	// Middleware is AppHooks.Middleware's module.
-	Middleware string `json:"middleware"`
+	// Middleware is AppHooks.Middleware's module; MiddlewareRosetta whether it needs Rosetta.
+	Middleware        string `json:"middleware"`
+	MiddlewareRosetta bool   `json:"middlewareRosetta"`
 }
 
 // app answers the window's poll: the providers as /api/status reports them, plus the settings, the updater's state
@@ -52,7 +54,7 @@ type appResponse struct {
 func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 	res := appResponse{}
 	if s.opts.App.Middleware != nil {
-		res.Middleware = s.opts.App.Middleware()
+		res.Middleware, res.MiddlewareRosetta = s.opts.App.Middleware()
 	}
 	if s.opts.App.Settings != nil {
 		st := s.opts.App.Settings()
@@ -64,7 +66,7 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 	}
 	// Like /api/status: the card is not queued behind a running signature.
 	if !s.card.TryLock() {
-		writeJSON(w, http.StatusOK, map[string]any{"busy": true, "version": s.opts.Version, "settings": res.Settings, "update": res.Update, "middleware": res.Middleware})
+		writeJSON(w, http.StatusOK, map[string]any{"busy": true, "version": s.opts.Version, "settings": res.Settings, "update": res.Update, "middleware": res.Middleware, "middlewareRosetta": res.MiddlewareRosetta})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)

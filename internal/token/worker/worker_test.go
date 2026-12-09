@@ -270,6 +270,26 @@ func TestChoose(t *testing.T) {
 	}
 }
 
+func TestPlanRosetta(t *testing.T) {
+	x86 := Plan{Worker: true, Arch: "amd64"}
+	for _, tt := range []struct {
+		plan         Plan
+		goos, goarch string
+		want         bool
+	}{
+		{x86, "darwin", "arm64", true},
+		{Plan{Worker: true}, "darwin", "arm64", false},
+		{Plan{}, "darwin", "arm64", false},
+		{Plan{Worker: true, Arch: "arm64"}, "darwin", "amd64", false},
+		{x86, "darwin", "amd64", false},
+		{x86, "linux", "arm64", false},
+	} {
+		if got := tt.plan.Rosetta(tt.goos, tt.goarch); got != tt.want {
+			t.Errorf("%+v.Rosetta(%s/%s) = %v", tt.plan, tt.goos, tt.goarch, got)
+		}
+	}
+}
+
 func asError(err error, target **token.Error) bool {
 	e, ok := err.(*token.Error)
 	if ok {
