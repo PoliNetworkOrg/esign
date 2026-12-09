@@ -6,7 +6,8 @@
 # the Intel-only official CIE middleware through Rosetta. Also writes dist/PoliNetwork-eSign-macos.zip, which the
 # updater installs, and, when hdiutil works, dist/PoliNetwork-eSign-macos.dmg, to drag the app to Applications. Their
 # names carry no version, so that releases/latest/download/<name> always downloads the latest release: the dashboard
-# links the .dmg that way. Needs Go, Rust with both macOS targets, and Xcode's command-line tools.
+# links the .dmg that way. Needs Go, Rust with both macOS targets, and Xcode's command-line tools; the .dmg's window
+# (packaging/macos/dmg) also needs Python 3, and without it is a plain one.
 #
 # Signing: with MACOS_SIGN_IDENTITY set (a "Developer ID Application: …" identity in the keychain) the app is signed
 # with the hardened runtime; with APPLE_API_KEY_PATH, APPLE_API_KEY_ID and APPLE_API_ISSUER_ID also set, the zip and
@@ -41,12 +42,17 @@ lipo -info "$work/gui"
 
 iconset="$work/AppIcon.iconset"
 mkdir -p "$iconset"
+# Up to 32 pixels, the icon without the graph (packaging/branding/build-icons.sh).
+icon_for() { if [ "$1" -le 32 ]; then echo packaging/macos/AppIcon-small.png; else echo packaging/macos/AppIcon.png; fi; }
 for size in 16 32 128 256 512; do
-	sips -z "$size" "$size" internal/server/web/assets/logo.png --out "$iconset/icon_${size}x${size}.png" >/dev/null
+	sips -z "$size" "$size" "$(icon_for "$size")" --out "$iconset/icon_${size}x${size}.png" >/dev/null
 	double=$((size * 2))
-	sips -z "$double" "$double" internal/server/web/assets/logo.png --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+	sips -z "$double" "$double" "$(icon_for "$double")" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
+# The .dmg window's background, in the app so that the disk shows nothing else: packaging/macos/dmg/build.py.
+tiffutil -cathidpicheck packaging/macos/dmg/background.png packaging/macos/dmg/background@2x.png \
+	-out "$app/Contents/Resources/DMGBackground.tiff" >/dev/null
 
 identity="${MACOS_SIGN_IDENTITY:-}"
 notarize=false
@@ -87,12 +93,24 @@ echo "$zip"
 
 dmg="dist/PoliNetwork-eSign-macos.dmg"
 rm -f "$dmg"
-staging="$work/dmg"
-mkdir -p "$staging"
-ditto "$app" "$staging/PoliNetwork eSign.app"
-# Drag the app onto Applications.
-ln -s /Applications "$staging/Applications"
-if hdiutil create -quiet -volname "PoliNetwork eSign" -srcfolder "$staging" -ov -format UDZO "$dmg"; then
+# The window says to drag the app onto Applications, over packaging/macos/dmg/background.png: build.py lays it out.
+# Without Python, a plain window with the same two icons.
+make_dmg() {
+	if python3 -m venv "$work/venv" &&
+		"$work/venv/bin/pip" install --quiet --disable-pip-version-check --require-hashes \
+			-r packaging/macos/dmg/requirements.txt &&
+		"$work/venv/bin/python" packaging/macos/dmg/build.py "$app" "$dmg"; then
+		return
+	fi
+	rm -f "$dmg"
+	echo "packaging/macos/dmg/build.py failed: a .dmg with a plain window" >&2
+	local staging="$work/dmg"
+	mkdir -p "$staging"
+	ditto "$app" "$staging/PoliNetwork eSign.app"
+	ln -s /Applications "$staging/Applications"
+	hdiutil create -quiet -volname "PoliNetwork eSign" -srcfolder "$staging" -ov -format UDZO "$dmg"
+}
+if make_dmg; then
 	if [ -n "$identity" ]; then codesign --force --timestamp --sign "$identity" "$dmg"; fi
 	if $notarize; then
 		notarize_file "$dmg"

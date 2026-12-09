@@ -398,6 +398,19 @@ Builds:
 ./scripts/build-docker.sh v1.2.3   # anywhere with Docker: Linux amd64/arm64 (.tar.gz, .deb, .rpm, Arch), Windows (.zip)
 ```
 
+The `.dmg` opens on a window that says to drag the app onto Applications: its background is drawn in
+`packaging/macos/dmg/background.html`, rendered to `background.png` and `background@2x.png` by
+`swift packaging/macos/dmg/render.swift` (run it again after changing the page, and commit the images), and
+`packaging/macos/dmg/build.py` writes the layout, with the icons where the page draws their cards. The background is
+`DMGBackground.tiff` in the app's Resources rather than a hidden file at the top of the disk, and the disk has no icon of
+its own, so that the window shows nothing else, nor scrolls, even to whoever shows hidden files.
+
+The icon is drawn by `packaging/branding/esign-icon.py` with VectorCraft (ArtCraft): `packaging/branding/build-icons.sh`
+writes it for macOS (`packaging/macos/AppIcon.png`, on Apple's grid), Windows (`packaging/windows/icon.ico`), the pages,
+the window and the Linux packages (`internal/server/web/assets/logo.png`, `favicon.png`) and the `.dmg` background.
+Up to 32 pixels it leaves out the PoliNetwork graph, which would only blur there. Run it after changing the drawing, and
+commit what it writes.
+
 Releases: push a `v*` tag; `.github/workflows/release.yml` builds everything, adds `SHA256SUMS.txt` and publishes the
 GitHub release (a pre-release for tags such as `v1.2.3-rc.1`). Releases that are not pre-releases also update the APT
 and DNF repositories and the AUR package: see [`linux-packages.md`](linux-packages.md).
